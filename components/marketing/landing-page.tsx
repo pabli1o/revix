@@ -9,6 +9,7 @@ import { LandingHeader } from "./landing-header";
 import { Reveal } from "./reveal";
 import { PhoneFrame } from "./phone-frame";
 import { DemoGradeSliderScreen, FloatingCard } from "./demo-screens";
+import { PainPointsMarquee } from "./pain-points-marquee";
 import { FeatureTabs } from "./feature-tabs";
 import { FaqAccordion } from "./faq-accordion";
 import { IconChevronDown } from "@/components/ui/icons";
@@ -151,49 +152,52 @@ export function LandingPage() {
       </div>
 
       {/* 3. Tu te reconnais ? — insists on the student's actual pain before
-         the product pitch (per the brief). Large single-column cards,
-         revealed one by one on scroll via the same lightweight Reveal
-         component the rest of the page uses — no heavier animation.
+         the product pitch (per the brief), right after the hero: an
+         auto-scrolling, draggable 2-row card wall (see
+         pain-points-marquee.tsx) rather than a vertical list, so every
+         one of the 17 written phrases is visible without an endless
+         scroll. The marquee itself renders full-bleed (no horizontal
+         padding) so its cards can flow right to the viewport's edge; the
+         rest of the section stays inside the usual max-w-2xl column.
          Never phrased to humiliate, no invented numbers, no fake
          urgency/countdown, no guaranteed-grade promise anywhere here. */}
-      <section className="mx-auto max-w-2xl px-4 pt-20 pb-4 sm:px-6">
-        <Reveal>
-          <h2 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">{d.painPoints.title}</h2>
-        </Reveal>
-        <div className="mt-10 flex flex-col gap-4">
-          {d.painPoints.cards.map((card, i) => (
-            <Reveal key={card} delay={i * 80}>
-              <div className="rounded-2xl border border-border bg-bg-card p-6">
-                <p className="text-xl font-semibold leading-snug sm:text-2xl">{card}</p>
-              </div>
-            </Reveal>
-          ))}
+      <section className="pt-20 pb-4">
+        <div className="mx-auto max-w-2xl px-4 sm:px-6">
+          <Reveal>
+            <h2 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">{d.painPoints.title}</h2>
+          </Reveal>
         </div>
 
-        <Reveal delay={d.painPoints.cards.length * 80}>
-          <p className="mx-auto mt-12 max-w-xl text-center text-2xl font-bold tracking-tight sm:text-3xl">
-            {d.painPoints.transition}
-          </p>
-        </Reveal>
+        <div className="mt-10">
+          <PainPointsMarquee phrases={d.painPoints.cards} />
+        </div>
 
-        <Reveal delay={d.painPoints.cards.length * 80 + 80}>
-          <div className="mx-auto mt-10 max-w-lg rounded-2xl border border-accent/40 bg-accent/5 p-6 sm:p-8">
-            <p className="font-heading text-lg font-semibold text-accent">{d.painPoints.withReviixTitle}</p>
-            <ul className="mt-4 flex flex-col gap-2.5">
-              {d.painPoints.withReviixItems.map((item) => (
-                <li key={item} className="flex items-start gap-2.5">
-                  <IconCheck className="mt-0.5 size-4 shrink-0 text-accent" />
-                  <span className="text-sm text-text sm:text-base">{item}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-6 flex justify-center">
-              <ButtonLink href="/onboarding?nouveau=1" size="lg" className="w-full sm:w-auto">
-                {d.painPoints.cta}
-              </ButtonLink>
+        <div className="mx-auto max-w-2xl px-4 sm:px-6">
+          <Reveal>
+            <p className="mx-auto mt-12 max-w-xl text-center text-2xl font-bold tracking-tight sm:text-3xl">
+              {d.painPoints.transition}
+            </p>
+          </Reveal>
+
+          <Reveal delay={80}>
+            <div className="mx-auto mt-10 max-w-lg rounded-2xl border border-accent/40 bg-accent/5 p-6 sm:p-8">
+              <p className="font-heading text-lg font-semibold text-accent">{d.painPoints.withReviixTitle}</p>
+              <ul className="mt-4 flex flex-col gap-2.5">
+                {d.painPoints.withReviixItems.map((item) => (
+                  <li key={item} className="flex items-start gap-2.5">
+                    <IconCheck className="mt-0.5 size-4 shrink-0 text-accent" />
+                    <span className="text-sm text-text sm:text-base">{item}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6 flex justify-center">
+                <ButtonLink href="/onboarding?nouveau=1" size="lg" className="w-full sm:w-auto">
+                  {d.painPoints.cta}
+                </ButtonLink>
+              </div>
             </div>
-          </div>
-        </Reveal>
+          </Reveal>
+        </div>
       </section>
 
       {/* 3b. Avant / Avec Reviix — a second, more structured pass over the

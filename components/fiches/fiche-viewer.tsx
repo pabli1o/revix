@@ -2,12 +2,12 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { FicheContenu, FicheSousPoint, FichePlanSection } from "@/lib/supabase/database.types";
+import type { FicheContenu } from "@/lib/supabase/database.types";
 import type { SubjectColor } from "@/lib/theme/subject-colors";
 import { computePreviewCutoff, isARetenirVisible } from "@/lib/subscription/preview";
 import { FREE_PREVIEW_FRACTION } from "@/lib/subscription/constants";
-import { RichText, detectHighlightKinds } from "./rich-text";
-import { HighlightLegend } from "./highlight-legend";
+import { detectHighlightKinds } from "./rich-text";
+import { renderFicheSection, FicheARetenirBox, FicheReaderCard } from "./fiche-reader";
 import { Button } from "@/components/ui/button";
 import { PlanningTaskTimerBar } from "./planning-task-timer-bar";
 import { PricingModal } from "@/components/abonnement/pricing-modal";
@@ -19,34 +19,7 @@ import { useLocale } from "@/components/i18n/locale-provider";
  * fighting a mismatched fade. */
 const PAPER_BG = "#FFFDF6";
 
-function renderSousPointItem(sp: FicheSousPoint, texte: string, key: string) {
-  if (!texte) return null;
-  return (
-    <li key={key} className="leading-relaxed">
-      <span className="font-mono text-sm text-text-muted">{sp.lettre}. </span>
-      <RichText text={texte} />
-    </li>
-  );
-}
-
-function renderSection(section: FichePlanSection, items: { sp: FicheSousPoint; texte: string }[], key: string) {
-  const rendered = items.map((it, i) => renderSousPointItem(it.sp, it.texte, `${key}-${i}`)).filter(Boolean);
-  if (rendered.length === 0) return null;
-  return (
-    <section key={key}>
-      {/* decoration-[#2D4A8A66] (alpha baked into the hex), not
-         decoration-[#2D4A8A]/40: Tailwind v4 rewrites the "/40"
-         opacity modifier into a lab() color, which html2canvas
-         can't parse either — same trap as the highlighter and "À
-         retenir" box, just easier to miss since it's on every
-         section heading rather than a themed block. */}
-      <h2 className="mb-3 font-heading text-xl font-semibold text-[#2D4A8A] underline decoration-[#2D4A8A66] underline-offset-4">
-        {section.numero}. {section.titre}
-      </h2>
-      <ul className="flex flex-col gap-2 pl-1">{rendered}</ul>
-    </section>
-  );
-}
+const renderSection = renderFicheSection;
 
 export function FicheViewer({
   ficheId,
@@ -122,21 +95,7 @@ export function FicheViewer({
   });
 
   const aRetenirVisible = isARetenirVisible(cutoff);
-  const aRetenirBox = (
-    <div
-      className="mt-10 rounded-xl border-2 border-dashed p-5"
-      style={{ borderColor: "#1e3a5f99", backgroundColor: "#1e3a5f1a" }}
-    >
-      <h3 className="mb-2 font-heading text-lg font-semibold text-accent">{t.fiches.aRetenir}</h3>
-      <ul className="flex flex-col gap-1.5">
-        {contenu.aRetenir.map((point, i) => (
-          <li key={i} className="leading-relaxed">
-            • <RichText text={point} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  const aRetenirBox = <FicheARetenirBox label={t.fiches.aRetenir} points={contenu.aRetenir} />;
 
   async function handleExport() {
     setExporting(true);
@@ -229,56 +188,56 @@ export function FicheViewer({
         {exportError && <p className="text-sm text-danger">{exportError}</p>}
       </div>
 
-      <div
-        ref={containerRef}
-        className="notebook-paper-light mx-auto min-h-[75vh] max-w-2xl rounded-2xl border border-border p-6 md:p-10"
-      >
-        <div
-          className="mb-6 inline-block rounded-lg px-3 py-1 font-mono text-xs uppercase tracking-wide"
-          style={{ backgroundColor: color.bg, color: color.text }}
-        >
-          {t.fiches.ficheLabel}
-        </div>
-        <h1 className={`font-heading text-3xl font-semibold ${highlightKinds.size > 0 ? "mb-4" : "mb-8"}`}>
-          {titre}
-        </h1>
-        <HighlightLegend kinds={highlightKinds} labels={t.fiches.highlightLegend} />
-
-        <div className="flex flex-col gap-8">{clearSections}</div>
-
-        {isBlurred ? (
-          // Full real content, unclipped — a long fiche stays visually
-          // long, just illegible past the cutoff — with the unlock CTA
-          // layered on top of only the first ~360px of it (fading to fully
-          // transparent) so the rest of the actual blurred content keeps
-          // showing through underneath, all the way to the fiche's real
-          // end, instead of a short fixed-height box hiding most of it.
-          <div className="relative mt-8">
-            <div aria-hidden className="pointer-events-none flex select-none flex-col gap-8 blur-sm">
-              {lockedSections}
-              {!aRetenirVisible && aRetenirBox}
-            </div>
+      <div ref={containerRef} className="min-h-[75vh]">
+        <FicheReaderCard
+          labelNode={
             <div
-              className="absolute inset-x-0 top-0 flex flex-col items-center justify-center gap-4 px-6 text-center"
-              style={{
-                // min(360px, 100%): never taller than the real blurred
-                // content behind it (a very short fiche's locked portion),
-                // so this can't spill past its actual end.
-                height: "min(360px, 100%)",
-                background: `linear-gradient(to bottom, ${PAPER_BG}f5 0%, ${PAPER_BG}f5 55%, transparent 100%)`,
-              }}
+              className="mb-6 inline-block rounded-lg px-3 py-1 font-mono text-xs uppercase tracking-wide"
+              style={{ backgroundColor: color.bg, color: color.text }}
             >
-              <p className="font-heading text-lg font-semibold">
-                {t.fiches.previewLimited(Math.round(FREE_PREVIEW_FRACTION * 100))}
-              </p>
-              <Button size="lg" onClick={() => setPricingOpen(true)}>
-                {t.fiches.unlockFull}
-              </Button>
+              {t.fiches.ficheLabel}
             </div>
-          </div>
-        ) : (
-          aRetenirBox
-        )}
+          }
+          titre={titre}
+          highlightKinds={highlightKinds}
+          highlightLabels={t.fiches.highlightLegend}
+        >
+          <div className="flex flex-col gap-8">{clearSections}</div>
+
+          {isBlurred ? (
+            // Full real content, unclipped — a long fiche stays visually
+            // long, just illegible past the cutoff — with the unlock CTA
+            // layered on top of only the first ~360px of it (fading to fully
+            // transparent) so the rest of the actual blurred content keeps
+            // showing through underneath, all the way to the fiche's real
+            // end, instead of a short fixed-height box hiding most of it.
+            <div className="relative mt-8">
+              <div aria-hidden className="pointer-events-none flex select-none flex-col gap-8 blur-sm">
+                {lockedSections}
+                {!aRetenirVisible && aRetenirBox}
+              </div>
+              <div
+                className="absolute inset-x-0 top-0 flex flex-col items-center justify-center gap-4 px-6 text-center"
+                style={{
+                  // min(360px, 100%): never taller than the real blurred
+                  // content behind it (a very short fiche's locked portion),
+                  // so this can't spill past its actual end.
+                  height: "min(360px, 100%)",
+                  background: `linear-gradient(to bottom, ${PAPER_BG}f5 0%, ${PAPER_BG}f5 55%, transparent 100%)`,
+                }}
+              >
+                <p className="font-heading text-lg font-semibold">
+                  {t.fiches.previewLimited(Math.round(FREE_PREVIEW_FRACTION * 100))}
+                </p>
+                <Button size="lg" onClick={() => setPricingOpen(true)}>
+                  {t.fiches.unlockFull}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            aRetenirBox
+          )}
+        </FicheReaderCard>
       </div>
 
       <PricingModal open={pricingOpen} onClose={() => setPricingOpen(false)} />

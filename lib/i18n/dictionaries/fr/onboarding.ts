@@ -4,6 +4,7 @@ export const onboarding = {
   classe: {
     title: "Tu es en quelle classe ?",
     subtitle: "Pour adapter un peu l'expérience.",
+    continuer: "Continuer",
     options: {
       college: { label: "Collège", description: "De la 6e à la 3e" },
       lycee: { label: "Lycée", description: "Seconde, Première, Terminale" },
@@ -52,6 +53,7 @@ export const onboarding = {
   },
   frequenceRevision: {
     title: "Quand révises-tu le plus souvent ?",
+    continuer: "Continuer",
     options: {
       veille_examen: "La veille d'un examen",
       quelques_jours_avant: "Quelques jours avant",
@@ -61,6 +63,7 @@ export const onboarding = {
   },
   methodeActuelle: {
     title: "Comment révises-tu aujourd'hui ?",
+    continuer: "Continuer",
     options: {
       relit_cours: "Je relis mes cours",
       recopie_ou_fiches_main: "Je recopie ou je fais des fiches à la main",
@@ -70,6 +73,7 @@ export const onboarding = {
   },
   delaiExamen: {
     title: "Combien de temps avant ton prochain examen important ?",
+    continuer: "Continuer",
     options: {
       moins_une_semaine: "Moins d'une semaine",
       une_a_trois_semaines: "1 à 3 semaines",
@@ -79,6 +83,7 @@ export const onboarding = {
   },
   lieuRevision: {
     title: "Où révises-tu le plus souvent ?",
+    continuer: "Continuer",
     options: {
       telephone: "Sur mon téléphone",
       ordinateur_tablette: "Sur mon ordinateur ou ma tablette",

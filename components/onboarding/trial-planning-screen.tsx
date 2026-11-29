@@ -2,7 +2,7 @@ import { generatePlanning, type SchedulerExam, type SchedulerChapter } from "@/l
 import type { DemoCourse } from "@/lib/onboarding/demo-course";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { formatDate } from "@/lib/i18n/format";
-import { TrialNextButton, TRIAL_CONTENT_BOTTOM_PADDING } from "./trial-next-button";
+import { FloatingNextButton, FLOATING_CONTENT_BOTTOM_PADDING } from "./floating-next-button";
 
 const TRIAL_CHAPTER_ID = "trial";
 const TRIAL_EXAM_ID = "trial";
@@ -66,7 +66,7 @@ export function TrialPlanningScreen({
   const days = [...byDate.entries()].sort(([a], [b]) => (a < b ? -1 : 1));
 
   return (
-    <div className={TRIAL_CONTENT_BOTTOM_PADDING}>
+    <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
       <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">{labelText}</p>
       <h1 className="mt-1 mb-6 font-heading text-2xl font-semibold">{titleText}</h1>
 
@@ -108,7 +108,7 @@ export function TrialPlanningScreen({
         </div>
       )}
 
-      <TrialNextButton onClick={onNext} disabled={false} label={nextLabel} />
+      <FloatingNextButton onClick={onNext} disabled={false} label={nextLabel} />
     </div>
   );
 }

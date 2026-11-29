@@ -4,6 +4,7 @@ export const onboarding: OnboardingDict = {
   classe: {
     title: "What year are you in?",
     subtitle: "So we can tailor things a bit.",
+    continuer: "Continue",
     options: {
       college: { label: "Middle school", description: "Grades 6 to 9" },
       lycee: { label: "High school", description: "Grades 10, 11, 12" },
@@ -39,6 +40,7 @@ export const onboarding: OnboardingDict = {
   },
   frequenceRevision: {
     title: "When do you usually revise?",
+    continuer: "Continue",
     options: {
       veille_examen: "The night before an exam",
       quelques_jours_avant: "A few days before",
@@ -48,6 +50,7 @@ export const onboarding: OnboardingDict = {
   },
   methodeActuelle: {
     title: "How do you revise today?",
+    continuer: "Continue",
     options: {
       relit_cours: "I reread my notes",
       recopie_ou_fiches_main: "I copy out my notes or make study cards by hand",
@@ -57,6 +60,7 @@ export const onboarding: OnboardingDict = {
   },
   delaiExamen: {
     title: "How long until your next important exam?",
+    continuer: "Continue",
     options: {
       moins_une_semaine: "Less than a week",
       une_a_trois_semaines: "1 to 3 weeks",
@@ -66,6 +70,7 @@ export const onboarding: OnboardingDict = {
   },
   lieuRevision: {
     title: "Where do you usually revise?",
+    continuer: "Continue",
     options: {
       telephone: "On my phone",
       ordinateur_tablette: "On my computer or tablet",

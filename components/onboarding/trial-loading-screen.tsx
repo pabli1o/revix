@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { FicheLoader } from "@/components/ui/fiche-loader";
-import { TrialNextButton, TRIAL_CONTENT_BOTTOM_PADDING } from "./trial-next-button";
+import { FloatingNextButton, FLOATING_CONTENT_BOTTOM_PADDING } from "./floating-next-button";
 
 /** Exactly 15s, per the brief, split evenly across the 3 honest phases. */
 const TOTAL_DURATION_MS = 15_000;
@@ -56,7 +56,7 @@ export function TrialLoadingScreen({
   }, []);
 
   return (
-    <div className={TRIAL_CONTENT_BOTTOM_PADDING}>
+    <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
       <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">{labelText}</p>
 
       <Card className="mt-6">
@@ -75,7 +75,7 @@ export function TrialLoadingScreen({
       {/* Same fixed spot as every other trial screen's Suivant, even
          though it stays disabled throughout — onDone above advances
          automatically once the 15s are up. */}
-      <TrialNextButton onClick={() => {}} disabled label={nextLabel} />
+      <FloatingNextButton onClick={() => {}} disabled label={nextLabel} />
     </div>
   );
 }

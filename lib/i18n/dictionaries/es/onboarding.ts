@@ -4,6 +4,7 @@ export const onboarding: OnboardingDict = {
   classe: {
     title: "¿En qué curso estás?",
     subtitle: "Para adaptar un poco la experiencia.",
+    continuer: "Continuar",
     options: {
       college: { label: "Secundaria (ESO)", description: "De 1º a 4º de ESO" },
       lycee: { label: "Bachillerato", description: "1º y 2º de Bachillerato" },
@@ -39,6 +40,7 @@ export const onboarding: OnboardingDict = {
   },
   frequenceRevision: {
     title: "¿Cuándo repasas más a menudo?",
+    continuer: "Continuar",
     options: {
       veille_examen: "La noche antes de un examen",
       quelques_jours_avant: "Unos días antes",
@@ -48,6 +50,7 @@ export const onboarding: OnboardingDict = {
   },
   methodeActuelle: {
     title: "¿Cómo repasas hoy en día?",
+    continuer: "Continuar",
     options: {
       relit_cours: "Releo mis apuntes",
       recopie_ou_fiches_main: "Copio mis apuntes o hago fichas a mano",
@@ -57,6 +60,7 @@ export const onboarding: OnboardingDict = {
   },
   delaiExamen: {
     title: "¿Cuánto falta para tu próximo examen importante?",
+    continuer: "Continuar",
     options: {
       moins_une_semaine: "Menos de una semana",
       une_a_trois_semaines: "1 a 3 semanas",
@@ -66,6 +70,7 @@ export const onboarding: OnboardingDict = {
   },
   lieuRevision: {
     title: "¿Dónde repasas más a menudo?",
+    continuer: "Continuar",
     options: {
       telephone: "En mi teléfono",
       ordinateur_tablette: "En mi ordenador o tablet",

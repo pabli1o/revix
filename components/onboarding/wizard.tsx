@@ -16,7 +16,7 @@ import { consumeResumeFicheCreation } from "@/components/fiches/new/resume-flag"
 import { clearDraftSources, saveDraftSources } from "@/components/fiches/new/local-draft";
 import { SourcePicker, makeTextSource, type PendingSource } from "@/components/fiches/new/source-picker";
 import { saveLocalOnboarding, loadLocalOnboarding, clearLocalOnboarding } from "./local-onboarding";
-import { TrialNextButton, TRIAL_CONTENT_BOTTOM_PADDING } from "./trial-next-button";
+import { FloatingNextButton, FLOATING_CONTENT_BOTTOM_PADDING } from "./floating-next-button";
 import { TrialLoadingScreen } from "./trial-loading-screen";
 import { TrialFicheScreen } from "./trial-fiche-screen";
 import { TrialPlanningScreen } from "./trial-planning-screen";
@@ -274,15 +274,28 @@ export function OnboardingWizard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** Selecting only sets the answer — the floating button advances (see
+   * handleClasseContinue/handleNiveauContinue below), consistent with
+   * every other single-choice screen. */
   function chooseCycle(value: ClasseCycle) {
+    if (value !== cycle) {
+      setNiveau("");
+      setSuperieurText("");
+    }
     setCycle(value);
-    setNiveau("");
-    setSuperieurText("");
+  }
+
+  function handleClasseContinue() {
+    if (!cycle) return;
     setStep("niveau");
   }
 
   function chooseNiveau(value: string) {
     setNiveau(value);
+  }
+
+  function handleNiveauContinue() {
+    if (!canGoPrenom) return;
     setStep("prenom");
   }
 
@@ -346,14 +359,14 @@ export function OnboardingWizard({
     setStep("frequenceRevision");
   }
 
-  async function handleFrequenceRevisionChoose(value: FrequenceRevisionOption) {
-    setFrequenceRevision(value);
+  async function handleFrequenceRevisionContinue() {
+    if (!frequenceRevision) return;
     setError(null);
     setSubmitting(true);
     const res = await fetch("/api/onboarding", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ frequenceRevision: value }),
+      body: JSON.stringify({ frequenceRevision }),
     });
     setSubmitting(false);
     if (!res.ok) {
@@ -364,14 +377,14 @@ export function OnboardingWizard({
     setStep("methodeActuelle");
   }
 
-  async function handleMethodeActuelleChoose(value: MethodeActuelleOption) {
-    setMethodeActuelle(value);
+  async function handleMethodeActuelleContinue() {
+    if (!methodeActuelle) return;
     setError(null);
     setSubmitting(true);
     const res = await fetch("/api/onboarding", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ methodeActuelle: value }),
+      body: JSON.stringify({ methodeActuelle }),
     });
     setSubmitting(false);
     if (!res.ok) {
@@ -382,14 +395,14 @@ export function OnboardingWizard({
     setStep("delaiExamen");
   }
 
-  async function handleDelaiExamenChoose(value: DelaiExamenOption) {
-    setDelaiExamen(value);
+  async function handleDelaiExamenContinue() {
+    if (!delaiExamen) return;
     setError(null);
     setSubmitting(true);
     const res = await fetch("/api/onboarding", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ delaiExamen: value }),
+      body: JSON.stringify({ delaiExamen }),
     });
     setSubmitting(false);
     if (!res.ok) {
@@ -400,14 +413,14 @@ export function OnboardingWizard({
     setStep("lieuRevision");
   }
 
-  async function handleLieuRevisionChoose(value: LieuRevisionOption) {
-    setLieuRevision(value);
+  async function handleLieuRevisionContinue() {
+    if (!lieuRevision) return;
     setError(null);
     setSubmitting(true);
     const res = await fetch("/api/onboarding", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lieuRevision: value }),
+      body: JSON.stringify({ lieuRevision }),
     });
     setSubmitting(false);
     if (!res.ok) {
@@ -662,7 +675,7 @@ export function OnboardingWizard({
     router.push("/fiches");
   }
 
-  const canGoPrenom = cycle !== "superieur" || superieurText.trim().length > 0;
+  const canGoPrenom = cycle === "superieur" ? superieurText.trim().length > 0 : niveau.trim().length > 0;
   const canFinish = prenom.trim().length > 0;
 
   const animatedHoursPerWeek = useCountUp(calcResult?.hoursPerWeek ?? 0);
@@ -670,6 +683,32 @@ export function OnboardingWizard({
 
   const formStepIndex = STEP_ORDER.indexOf(step);
   const showProgressBar = formStepIndex >= 0;
+
+  // The example fiche renders full width, outside the wizard's usual
+  // bordered card — a real fiche on /fiches/[id] isn't itself inside
+  // another card, and nesting the fiche's own notebook-paper card inside
+  // the wizard's rounded/bordered/shadowed max-w-lg card made it cramped
+  // ("carte dans une carte", per the brief). Same page padding the authed
+  // app shell gives a real fiche page (app/(app)/layout.tsx's
+  // `px-4 py-6 md:px-10 md:py-10`).
+  if (step === "trialFiche" && selectedTrialCourse) {
+    return (
+      <div className="notebook-paper min-h-screen px-4 py-6 md:px-10 md:py-10">
+        <div className="mb-4 flex justify-end">
+          <LanguageSwitcher />
+        </div>
+        <TrialFicheScreen
+          course={selectedTrialCourse}
+          labelText={t.onboarding.trial.ficheExempleLabel}
+          titleText={t.onboarding.trial.fiche.title}
+          aRetenirLabel={t.fiches.aRetenir}
+          highlightLabels={t.fiches.highlightLegend}
+          nextLabel={t.onboarding.trial.next}
+          onNext={handleTrialFicheNext}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="notebook-paper flex min-h-screen items-center justify-center px-4 py-10">
@@ -680,7 +719,7 @@ export function OnboardingWizard({
         {showProgressBar && <ProgressBar step={formStepIndex + 1} total={STEP_ORDER.length} />}
 
         {step === "classe" && (
-          <div>
+          <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
             <h1 className="font-heading text-2xl font-semibold">{t.onboarding.classe.title}</h1>
             <p className="mt-1 text-sm text-text-muted">{t.onboarding.classe.subtitle}</p>
 
@@ -690,15 +729,17 @@ export function OnboardingWizard({
                   key={value}
                   title={t.onboarding.classe.options[value].label}
                   description={t.onboarding.classe.options[value].description}
+                  selected={cycle === value}
                   onClick={() => chooseCycle(value)}
                 />
               ))}
             </div>
+            <FloatingNextButton onClick={handleClasseContinue} disabled={!cycle} label={t.onboarding.classe.continuer} />
           </div>
         )}
 
         {step === "niveau" && (
-          <div>
+          <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
             <button
               type="button"
               onClick={() => setStep("classe")}
@@ -716,28 +757,27 @@ export function OnboardingWizard({
                   value={superieurText}
                   onChange={(e) => setSuperieurText(e.target.value)}
                 />
-                <Button
-                  className="mt-6 w-full"
-                  disabled={!canGoPrenom}
-                  onClick={() => setStep("prenom")}
-                >
-                  {t.onboarding.niveau.continuer}
-                </Button>
               </div>
             ) : (
               <div className="mt-6 flex flex-col gap-3">
                 {(cycle === "college" ? t.onboarding.niveau.collegeNiveaux : t.onboarding.niveau.lyceeNiveaux).map(
                   (value) => (
-                    <ChoiceCard key={value} title={value} onClick={() => chooseNiveau(value)} />
+                    <ChoiceCard
+                      key={value}
+                      title={value}
+                      selected={niveau === value}
+                      onClick={() => chooseNiveau(value)}
+                    />
                   ),
                 )}
               </div>
             )}
+            <FloatingNextButton onClick={handleNiveauContinue} disabled={!canGoPrenom} label={t.onboarding.niveau.continuer} />
           </div>
         )}
 
         {step === "prenom" && (
-          <div>
+          <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
             <button
               type="button"
               onClick={() => setStep("niveau")}
@@ -754,15 +794,17 @@ export function OnboardingWizard({
               value={prenom}
               onChange={(e) => setPrenom(e.target.value)}
             />
-            <Button className="mt-6 w-full" disabled={!canFinish || submitting} onClick={handlePrenomContinue}>
-              {t.onboarding.prenom.continuer}
-            </Button>
             {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+            <FloatingNextButton
+              onClick={handlePrenomContinue}
+              disabled={!canFinish || submitting}
+              label={t.onboarding.prenom.continuer}
+            />
           </div>
         )}
 
         {step === "blocages" && (
-          <div>
+          <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
             <button
               type="button"
               onClick={() => setStep("prenom")}
@@ -782,19 +824,17 @@ export function OnboardingWizard({
                 />
               ))}
             </div>
-            <Button
-              className="mt-6 w-full"
-              disabled={blocages.length === 0 || submitting}
-              onClick={handleBlocagesContinue}
-            >
-              {t.onboarding.blocages.continuer}
-            </Button>
             {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+            <FloatingNextButton
+              onClick={handleBlocagesContinue}
+              disabled={blocages.length === 0 || submitting}
+              label={t.onboarding.blocages.continuer}
+            />
           </div>
         )}
 
         {step === "frequenceRevision" && (
-          <div>
+          <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
             <button
               type="button"
               onClick={() => setStep("blocages")}
@@ -809,17 +849,21 @@ export function OnboardingWizard({
                   key={value}
                   title={t.onboarding.frequenceRevision.options[value]}
                   selected={frequenceRevision === value}
-                  disabled={submitting}
-                  onClick={() => handleFrequenceRevisionChoose(value)}
+                  onClick={() => setFrequenceRevision(value)}
                 />
               ))}
             </div>
             {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+            <FloatingNextButton
+              onClick={handleFrequenceRevisionContinue}
+              disabled={!frequenceRevision || submitting}
+              label={t.onboarding.frequenceRevision.continuer}
+            />
           </div>
         )}
 
         {step === "methodeActuelle" && (
-          <div>
+          <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
             <button
               type="button"
               onClick={() => setStep("frequenceRevision")}
@@ -834,17 +878,21 @@ export function OnboardingWizard({
                   key={value}
                   title={t.onboarding.methodeActuelle.options[value]}
                   selected={methodeActuelle === value}
-                  disabled={submitting}
-                  onClick={() => handleMethodeActuelleChoose(value)}
+                  onClick={() => setMethodeActuelle(value)}
                 />
               ))}
             </div>
             {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+            <FloatingNextButton
+              onClick={handleMethodeActuelleContinue}
+              disabled={!methodeActuelle || submitting}
+              label={t.onboarding.methodeActuelle.continuer}
+            />
           </div>
         )}
 
         {step === "delaiExamen" && (
-          <div>
+          <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
             <button
               type="button"
               onClick={() => setStep("methodeActuelle")}
@@ -859,17 +907,21 @@ export function OnboardingWizard({
                   key={value}
                   title={t.onboarding.delaiExamen.options[value]}
                   selected={delaiExamen === value}
-                  disabled={submitting}
-                  onClick={() => handleDelaiExamenChoose(value)}
+                  onClick={() => setDelaiExamen(value)}
                 />
               ))}
             </div>
             {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+            <FloatingNextButton
+              onClick={handleDelaiExamenContinue}
+              disabled={!delaiExamen || submitting}
+              label={t.onboarding.delaiExamen.continuer}
+            />
           </div>
         )}
 
         {step === "lieuRevision" && (
-          <div>
+          <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
             <button
               type="button"
               onClick={() => setStep("delaiExamen")}
@@ -884,17 +936,21 @@ export function OnboardingWizard({
                   key={value}
                   title={t.onboarding.lieuRevision.options[value]}
                   selected={lieuRevision === value}
-                  disabled={submitting}
-                  onClick={() => handleLieuRevisionChoose(value)}
+                  onClick={() => setLieuRevision(value)}
                 />
               ))}
             </div>
             {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+            <FloatingNextButton
+              onClick={handleLieuRevisionContinue}
+              disabled={!lieuRevision || submitting}
+              label={t.onboarding.lieuRevision.continuer}
+            />
           </div>
         )}
 
         {step === "moyenneActuelle" && (
-          <div>
+          <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
             <button
               type="button"
               onClick={() => setStep("lieuRevision")}
@@ -913,15 +969,17 @@ export function OnboardingWizard({
                 ariaLabel={t.onboarding.moyenne.actuelle.title}
               />
             </div>
-            <Button className="mt-8 w-full" disabled={submitting} onClick={handleMoyenneActuelleContinue}>
-              {t.onboarding.moyenne.actuelle.continuer}
-            </Button>
             {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+            <FloatingNextButton
+              onClick={handleMoyenneActuelleContinue}
+              disabled={submitting}
+              label={t.onboarding.moyenne.actuelle.continuer}
+            />
           </div>
         )}
 
         {step === "moyenneObjectif" && (
-          <div>
+          <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
             <button
               type="button"
               onClick={() => setStep("moyenneActuelle")}
@@ -940,10 +998,12 @@ export function OnboardingWizard({
                 ariaLabel={t.onboarding.moyenne.objectif.title}
               />
             </div>
-            <Button className="mt-8 w-full" disabled={submitting} onClick={handleObjectifValidate}>
-              {t.onboarding.moyenne.objectif.valider}
-            </Button>
             {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+            <FloatingNextButton
+              onClick={handleObjectifValidate}
+              disabled={submitting}
+              label={t.onboarding.moyenne.objectif.valider}
+            />
           </div>
         )}
 
@@ -961,7 +1021,7 @@ export function OnboardingWizard({
         )}
 
         {step === "result" && calcResult && (
-          <div>
+          <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
             <Confetti key={`confetti-${analysisRun}`} />
             <div className="rounded-2xl border border-border bg-bg-elevated p-6">
               {calcResult.kind === "already-there" && (
@@ -1097,27 +1157,22 @@ export function OnboardingWizard({
                   {t.examen.wizard.result.aimForMilestoneButton(formatGrade(calcResult.suggestedGoal20, scale, locale))}
                 </Button>
               )}
-            <Button
-              className={
-                (calcResult.kind === "very-ambitious" || calcResult.kind === "progressive") &&
-                calcResult.suggestedGoal20 !== undefined
-                  ? "mt-3 w-full"
-                  : "mt-6 w-full"
-              }
+            <FloatingNextButton
               onClick={handleFinish}
               disabled={submitting}
-            >
-              {submitting
-                ? t.onboarding.moyenne.result.finishing
-                : isSubscribed
-                  ? t.onboarding.moyenne.result.finish
-                  : t.onboarding.moyenne.result.discoverReviix}
-            </Button>
+              label={
+                submitting
+                  ? t.onboarding.moyenne.result.finishing
+                  : isSubscribed
+                    ? t.onboarding.moyenne.result.finish
+                    : t.onboarding.moyenne.result.discoverReviix
+              }
+            />
           </div>
         )}
 
         {step === "trialCourse" && (
-          <div className={TRIAL_CONTENT_BOTTOM_PADDING}>
+          <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
             <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">
               {t.onboarding.trial.ficheExempleLabel}
             </p>
@@ -1133,7 +1188,7 @@ export function OnboardingWizard({
                 />
               ))}
             </div>
-            <TrialNextButton
+            <FloatingNextButton
               onClick={handleTrialCourseNext}
               disabled={!trialCourseId}
               label={t.onboarding.trial.next}
@@ -1158,20 +1213,8 @@ export function OnboardingWizard({
           />
         )}
 
-        {step === "trialFiche" && selectedTrialCourse && (
-          <TrialFicheScreen
-            course={selectedTrialCourse}
-            labelText={t.onboarding.trial.ficheExempleLabel}
-            titleText={t.onboarding.trial.fiche.title}
-            aRetenirLabel={t.fiches.aRetenir}
-            highlightLabels={t.fiches.highlightLegend}
-            nextLabel={t.onboarding.trial.next}
-            onNext={handleTrialFicheNext}
-          />
-        )}
-
         {step === "trialExamen" && selectedTrialCourse && (
-          <div className={TRIAL_CONTENT_BOTTOM_PADDING}>
+          <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
             <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">
               {t.onboarding.trial.ficheExempleLabel}
             </p>
@@ -1200,7 +1243,7 @@ export function OnboardingWizard({
                   </p>
                 );
               })()}
-            <TrialNextButton
+            <FloatingNextButton
               onClick={handleTrialExamenNext}
               disabled={!trialExamenDate}
               label={t.onboarding.trial.next}
@@ -1230,15 +1273,15 @@ export function OnboardingWizard({
         )}
 
         {step === "trialAccroche" && (
-          <div className={TRIAL_CONTENT_BOTTOM_PADDING}>
+          <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
             <h1 className="mt-1 font-heading text-2xl font-semibold">{t.onboarding.trial.accroche.title}</h1>
             <p className="mt-2 text-sm text-text-muted">{t.onboarding.trial.accroche.body}</p>
-            <TrialNextButton onClick={handleTrialAccrocheNext} disabled={false} label={t.onboarding.trial.next} />
+            <FloatingNextButton onClick={handleTrialAccrocheNext} disabled={false} label={t.onboarding.trial.next} />
           </div>
         )}
 
         {step === "trialCreation" && (
-          <div className={TRIAL_CONTENT_BOTTOM_PADDING}>
+          <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
             <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">
               {t.onboarding.trial.creation.label}
             </p>

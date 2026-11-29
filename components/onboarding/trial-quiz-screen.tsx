@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useLocale } from "@/components/i18n/locale-provider";
 import type { DemoCourse } from "@/lib/onboarding/demo-course";
-import { TrialNextButton, TRIAL_CONTENT_BOTTOM_PADDING } from "./trial-next-button";
+import { FloatingNextButton, FLOATING_CONTENT_BOTTOM_PADDING } from "./floating-next-button";
 
 type Phase = "playing" | "finished";
 
@@ -71,7 +71,7 @@ export function TrialQuizScreen({
   const nextDisabled = phase === "playing" && !confirmed;
 
   return (
-    <div className={TRIAL_CONTENT_BOTTOM_PADDING}>
+    <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
       <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">{labelText}</p>
       <h1 className="mt-1 mb-6 font-heading text-2xl font-semibold">{titleText}</h1>
 
@@ -134,7 +134,7 @@ export function TrialQuizScreen({
         </Card>
       )}
 
-      <TrialNextButton onClick={handleNext} disabled={nextDisabled} label={nextLabel} />
+      <FloatingNextButton onClick={handleNext} disabled={nextDisabled} label={nextLabel} />
     </div>
   );
 }
