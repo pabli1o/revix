@@ -23,11 +23,33 @@ export const onboarding = {
     placeholder: "Ex : Léa, ou un pseudo…",
     continuer: "Continuer",
   },
-  /** 5 screens added right after signup, before "moyenne actuelle" —
-   * "plus de questions pour bien personnaliser", per the brief. See
-   * lib/onboarding/qualification.ts for the option keys; answers are
-   * echoed back honestly on the result screen (moyenne.result.
-   * ceQueTuAsDit below), never fed into the minutes/day calculation. */
+  /**
+   * Every personalization screen, all asked right after signup and
+   * BEFORE "moyenne actuelle"/"moyenne visée" — see wizard.tsx's
+   * STEP_ORDER. The 2 moyenne screens are always last, right before the
+   * analyzing animation. See lib/onboarding/qualification.ts for the
+   * option keys; answers are echoed back honestly on the result screen
+   * (moyenne.result.ceQueTuAsDit/commentReviixAide below), never fed
+   * into the minutes/day calculation.
+   *
+   * This used to be 8 questions with 3 near-duplicate pairs (asking the
+   * same thing twice in different words); one side of each pair was
+   * removed (see qualification.ts's doc comment for which, and why).
+   */
+  blocages: {
+    title: "Qu'est-ce qui te bloque le plus pour avoir de meilleures notes ?",
+    subtitle: "Plusieurs réponses possibles.",
+    continuer: "Continuer",
+    options: {
+      pas_de_depart: "Je ne sais pas par où commencer",
+      procrastination: "Je remets tout à la veille",
+      concentration: "Je n'arrive pas à me concentrer",
+      comprehension: "Je ne comprends pas bien mes cours",
+      methode: "Je n'ai pas de méthode pour réviser",
+      stress: "Je stresse pendant les examens",
+      temps: "Je n'ai pas assez de temps",
+    } satisfies Record<BlocageOption, string>,
+  },
   frequenceRevision: {
     title: "Quand révises-tu le plus souvent ?",
     options: {
@@ -35,15 +57,6 @@ export const onboarding = {
       quelques_jours_avant: "Quelques jours avant",
       regulierement_semaine: "Régulièrement dans la semaine",
       revise_presque_pas: "Je ne révise presque pas",
-    },
-  },
-  difficulteRevision: {
-    title: "Ta plus grande difficulté en révision ?",
-    options: {
-      ne_sait_pas_par_ou_commencer: "Je ne sais pas par où commencer",
-      manque_de_motivation: "Je n'arrive pas à me motiver",
-      oublie_vite: "Je comprends mais j'oublie vite",
-      manque_de_temps: "Je manque de temps",
     },
   },
   methodeActuelle: {
@@ -72,46 +85,10 @@ export const onboarding = {
       papier: "Sur papier",
     },
   },
-  /** 3 screens added after "objectif" and before "analyzing" (a tester
-   * asked the onboarding to use what's actually hard for the student, not
-   * just their grades) — see lib/onboarding/qualification.ts for the
-   * option keys. blocages is multi-select, the other two are single-select,
-   * all rendered with the same ChoiceCard component. */
-  blocages: {
-    title: "Qu'est-ce qui te bloque le plus pour avoir de meilleures notes ?",
-    subtitle: "Plusieurs réponses possibles.",
-    continuer: "Continuer",
-    options: {
-      pas_de_depart: "Je ne sais pas par où commencer",
-      procrastination: "Je remets tout à la veille",
-      concentration: "Je n'arrive pas à me concentrer",
-      comprehension: "Je ne comprends pas bien mes cours",
-      methode: "Je n'ai pas de méthode pour réviser",
-      stress: "Je stresse pendant les examens",
-      temps: "Je n'ai pas assez de temps",
-    } satisfies Record<BlocageOption, string>,
-  },
-  methodeRevision: {
-    title: "Comment tu révises aujourd'hui ?",
-    options: {
-      relit: "Je relis mes cours",
-      recopie: "Je recopie mes cours",
-      fiches_maison: "Je fais mes fiches moi-même",
-      revise_peu: "Je ne révise presque pas",
-    },
-  },
-  prochainExamen: {
-    title: "Pour quand est ton prochain examen important ?",
-    options: {
-      cette_semaine: "Cette semaine",
-      ce_mois: "Ce mois-ci",
-      dans_2_3_mois: "Dans 2 ou 3 mois",
-      pas_de_date: "Pas encore de date",
-    },
-  },
   /** The "quelle est ta moyenne générale / que veux-tu atteindre ?"
-   * screens, right after signup (see components/onboarding/wizard.tsx) —
-   * no rhythm question anymore (ASSUMED_DAYS_PER_WEEK), just a general
+   * screens — the LAST personalization screens, right before the
+   * analyzing animation (see components/onboarding/wizard.tsx). No
+   * rhythm question anymore (ASSUMED_DAYS_PER_WEEK), just a general
    * starting point and goal fed to lib/examen/goal-calc.ts's
    * computeGeneralStudyPlan. */
   moyenne: {
@@ -146,12 +123,11 @@ export const onboarding = {
       // lib/subscription/gate.ts) — this CTA leads into the "Découvrir
       // Reviix" trial instead (see wizard.tsx's handleFinish/isSubscribed).
       discoverReviix: "Découvrir Reviix",
-      // Shown under the big number whenever at least one of the 5
-      // personalization screens was answered. One honest sentence per
-      // answer, naming an actual feature (fiches/planning/quiz/examen) —
-      // never a promised result, and never the minutes calculation,
-      // which does NOT use these answers (see lib/onboarding/
-      // qualification.ts's doc comment).
+      // Shown under the big number whenever at least one personalization
+      // screen was answered. One honest sentence per answer, naming an
+      // actual feature (fiches/planning/quiz/examen) — never a promised
+      // result, and never the minutes calculation, which does NOT use
+      // these answers (see lib/onboarding/qualification.ts's doc comment).
       ceQueTuAsDit: {
         title: "Ce que tu as dit",
         frequenceRevision: {
@@ -159,12 +135,6 @@ export const onboarding = {
           quelques_jours_avant: "Tu t'y mets quelques jours avant : le planning répartit tes révisions sur cette période.",
           regulierement_semaine: "Tu révises régulièrement dans la semaine : le planning garde ce rythme sans que tu aies à y penser.",
           revise_presque_pas: "Tu ne révises presque pas : des fiches courtes et un planning simple pour commencer petit à petit.",
-        },
-        difficulteRevision: {
-          ne_sait_pas_par_ou_commencer: "Tu ne sais pas par où commencer : Reviix te dit quoi réviser chaque jour.",
-          manque_de_motivation: "Tu as du mal à te motiver : des sessions courtes et un planning clair pour avancer sans se décourager.",
-          oublie_vite: "Tu retiens sur le moment mais tu oublies vite : les quiz et les rappels espacés t'aident à mieux retenir.",
-          manque_de_temps: "Tu manques de temps : tes fiches vont droit à l'essentiel.",
         },
         methodeActuelle: {
           relit_cours: "Tu relis tes cours : Reviix les transforme en fiches plus faciles à revoir rapidement.",
@@ -208,29 +178,47 @@ export const onboarding = {
    * after the result screen (see wizard.tsx's "trial*" steps) — a fiche
    * written in advance (lib/onboarding/demo-course.ts), never generated
    * live, never calling Claude or costing anything. Wording must stay
-   * honest about that: never "generated", never the word "IA".
+   * honest about that: never "generated", never the word "IA". The big
+   * "Voici comment Reviix fonctionne" title only shows on the very first
+   * trial screen (course choice) — every screen after it has its own
+   * short title instead (fiche/examen/planning/quiz below).
    */
   trial: {
     ficheExempleLabel: "Fiche exemple",
-    title: "Voici comment Reviix fonctionne",
     next: "Suivant",
     course: {
+      title: "Voici comment Reviix fonctionne",
       subtitle: "Choisis un cours pour voir Reviix à l'œuvre.",
     },
-    analyzing: {
-      spinnerLabel: "Voici ce que Reviix fait avec ton cours",
-      step1: "Lecture du cours",
-      step2: "Repérage des notions clés",
-      step3: "Mise en forme de la fiche",
+    // The loading screen itself (reuses creation-flow's own loader — see
+    // TrialLoadingScreen) carries no big title, just these cycling,
+    // honest phase labels plus the "Fiche exemple" tag.
+    loading: {
+      phase1: "Lecture du cours",
+      phase2: "Repérage des notions clés",
+      phase3: "Mise en forme de la fiche",
+    },
+    fiche: {
+      title: "Voici ta fiche exemple",
     },
     examen: {
-      subtitle: "Remplis la date d'un examen.",
+      title: "Remplis la date d'un examen pour générer un planning",
       estimate: (minutes: string) => `Avec ce rythme, Reviix proposerait environ ${minutes} par jour.`,
     },
+    planning: {
+      title: "Voici un exemple de planning",
+    },
     quiz: {
+      title: "Voici un exemple de quiz",
       score: (n: number) => `Score : ${n}/2`,
     },
     paiement: {
+      // The personalized headline (see wizard.tsx's trialPaiement step) —
+      // uses the student's own saved moyennes on their own grade scale
+      // (/20 fr, /10 es, % en). No moyenne saved yet → headlineNoMoyenne.
+      headline: (from: string, to: string) => `Fais la même chose avec ton propre cours. Passe de ${from} à ${to} de moyenne.`,
+      headlineNoMoyenne: "Fais la même chose avec ton propre cours.",
+      disclaimer: "Objectif basé sur ce que tu nous as indiqué, pas une garantie de résultat.",
       title: "Choisis ton offre",
       subtitle: "Pour continuer avec tes propres cours.",
       continueWithoutSubscription: "Continuer sans abonnement",

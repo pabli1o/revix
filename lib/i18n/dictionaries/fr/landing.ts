@@ -46,6 +46,34 @@ export const landing = {
   heroPhone: {
     fromCaption: (value: string) => `Départ : ${value}`,
   },
+  // New section right after the hero, before "Comment ça marche" — insists
+  // on the student's actual pain before pitching the product (see
+  // landing-page.tsx). Every card is a plain observation, never phrased to
+  // humiliate; no invented numbers, no fake urgency, no guaranteed-grade
+  // promise anywhere in this block (see withReviixItems).
+  painPoints: {
+    title: "Tu te reconnais ?",
+    cards: [
+      "La veille de l'examen, tu rouvres ton cours et tu ne sais même pas par où commencer.",
+      "Tu relis trois fois la même page et tu as l'impression de ne rien retenir.",
+      "Tu as passé des heures à recopier ton cours, et le jour J, trou noir.",
+      "Tu vois ta note sur la copie et tu te dis : pourtant, j'avais révisé.",
+      "Il reste trois jours, dix chapitres, et aucun plan.",
+      "Les autres ont l'air de tout comprendre. Toi, tu doutes.",
+      "Le soir, tu culpabilises de ne pas avoir assez travaillé.",
+      "Ta moyenne stagne, et tu ne sais plus quoi changer.",
+      "Tu as peur de décevoir, de rater ton année, de fermer des portes pour la suite.",
+    ],
+    transition: "Le problème n'est pas toi. C'est la méthode. Personne ne t'a appris à réviser.",
+    withReviixTitle: "Avec Reviix",
+    withReviixItems: [
+      "Tes fiches de révision en moins de 2 minutes.",
+      "Un planning jusqu'à ton examen.",
+      "Un quiz pour t'entraîner.",
+      "Un objectif de note, avec le temps à y consacrer.",
+    ],
+    cta: "Générer mes fiches",
+  },
   howItWorks: {
     title: "Comment ça marche",
     steps: [
@@ -134,7 +162,7 @@ export const landing = {
     ],
   },
   finalCta: {
-    title: "Prêt à réviser plus vite ?",
+    title: "Dans un mois, tu peux être au même endroit qu'aujourd'hui. Ou avoir changé ta façon de réviser.",
     button: "Générer mes fiches",
   },
   footer: {

@@ -23,6 +23,20 @@ export const onboarding: OnboardingDict = {
     placeholder: "E.g.: Lea, or a nickname…",
     continuer: "Continue",
   },
+  blocages: {
+    title: "What's making it hardest to get better grades?",
+    subtitle: "Pick as many as apply.",
+    continuer: "Continue",
+    options: {
+      pas_de_depart: "I don't know where to start",
+      procrastination: "I leave everything to the last minute",
+      concentration: "I can't concentrate",
+      comprehension: "I don't really understand my classes",
+      methode: "I don't have a method to revise",
+      stress: "I get stressed during exams",
+      temps: "I don't have enough time",
+    },
+  },
   frequenceRevision: {
     title: "When do you usually revise?",
     options: {
@@ -30,15 +44,6 @@ export const onboarding: OnboardingDict = {
       quelques_jours_avant: "A few days before",
       regulierement_semaine: "Regularly through the week",
       revise_presque_pas: "I barely revise",
-    },
-  },
-  difficulteRevision: {
-    title: "What's your biggest struggle when revising?",
-    options: {
-      ne_sait_pas_par_ou_commencer: "I don't know where to start",
-      manque_de_motivation: "I can't get motivated",
-      oublie_vite: "I understand but forget fast",
-      manque_de_temps: "I'm short on time",
     },
   },
   methodeActuelle: {
@@ -65,38 +70,6 @@ export const onboarding: OnboardingDict = {
       telephone: "On my phone",
       ordinateur_tablette: "On my computer or tablet",
       papier: "On paper",
-    },
-  },
-  blocages: {
-    title: "What's making it hardest to get better grades?",
-    subtitle: "Pick as many as apply.",
-    continuer: "Continue",
-    options: {
-      pas_de_depart: "I don't know where to start",
-      procrastination: "I leave everything to the last minute",
-      concentration: "I can't concentrate",
-      comprehension: "I don't really understand my classes",
-      methode: "I don't have a method to revise",
-      stress: "I get stressed during exams",
-      temps: "I don't have enough time",
-    },
-  },
-  methodeRevision: {
-    title: "How do you revise today?",
-    options: {
-      relit: "I reread my notes",
-      recopie: "I copy out my notes",
-      fiches_maison: "I make my own study notes",
-      revise_peu: "I barely revise",
-    },
-  },
-  prochainExamen: {
-    title: "When's your next important exam?",
-    options: {
-      cette_semaine: "This week",
-      ce_mois: "This month",
-      dans_2_3_mois: "In 2 or 3 months",
-      pas_de_date: "No date yet",
     },
   },
   moyenne: {
@@ -129,12 +102,6 @@ export const onboarding: OnboardingDict = {
           quelques_jours_avant: "You start a few days before: the schedule spreads your revision over that time.",
           regulierement_semaine: "You revise regularly through the week: the schedule keeps that rhythm going without you having to think about it.",
           revise_presque_pas: "You barely revise: short study notes and a simple schedule to start small.",
-        },
-        difficulteRevision: {
-          ne_sait_pas_par_ou_commencer: "You don't know where to start: Reviix tells you what to revise each day.",
-          manque_de_motivation: "You struggle to get motivated: short sessions and a clear schedule to keep moving without getting discouraged.",
-          oublie_vite: "You take it in but forget fast: the quizzes and spaced reminders help you retain it better.",
-          manque_de_temps: "You're short on time: your study notes get straight to the point.",
         },
         methodeActuelle: {
           relit_cours: "You reread your notes: Reviix turns them into study notes that are quicker to go back over.",
@@ -170,25 +137,34 @@ export const onboarding: OnboardingDict = {
   },
   trial: {
     ficheExempleLabel: "Example study notes",
-    title: "Here's how Reviix works",
     next: "Next",
     course: {
+      title: "Here's how Reviix works",
       subtitle: "Pick a course to see Reviix in action.",
     },
-    analyzing: {
-      spinnerLabel: "Here's what Reviix does with your course",
-      step1: "Reading the course",
-      step2: "Spotting the key ideas",
-      step3: "Laying out the study notes",
+    loading: {
+      phase1: "Reading the course",
+      phase2: "Spotting the key ideas",
+      phase3: "Laying out the study notes",
+    },
+    fiche: {
+      title: "Here's your example study notes",
     },
     examen: {
-      subtitle: "Fill in an exam date.",
+      title: "Fill in an exam date to generate a schedule",
       estimate: (minutes: string) => `At that pace, Reviix would suggest around ${minutes} per day.`,
     },
+    planning: {
+      title: "Here's an example schedule",
+    },
     quiz: {
+      title: "Here's an example quiz",
       score: (n: number) => `Score: ${n}/2`,
     },
     paiement: {
+      headline: (from: string, to: string) => `Do the same with your own course. Go from ${from} to ${to} average.`,
+      headlineNoMoyenne: "Do the same with your own course.",
+      disclaimer: "Goal based on what you told us, not a guaranteed result.",
       title: "Choose your plan",
       subtitle: "To continue with your own courses.",
       continueWithoutSubscription: "Continue without subscribing",

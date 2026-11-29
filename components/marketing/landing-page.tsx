@@ -150,6 +150,52 @@ export function LandingPage() {
         </div>
       </div>
 
+      {/* 3. Tu te reconnais ? — insists on the student's actual pain before
+         the product pitch (per the brief). Large single-column cards,
+         revealed one by one on scroll via the same lightweight Reveal
+         component the rest of the page uses — no heavier animation.
+         Never phrased to humiliate, no invented numbers, no fake
+         urgency/countdown, no guaranteed-grade promise anywhere here. */}
+      <section className="mx-auto max-w-2xl px-4 pt-20 pb-4 sm:px-6">
+        <Reveal>
+          <h2 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">{d.painPoints.title}</h2>
+        </Reveal>
+        <div className="mt-10 flex flex-col gap-4">
+          {d.painPoints.cards.map((card, i) => (
+            <Reveal key={card} delay={i * 80}>
+              <div className="rounded-2xl border border-border bg-bg-card p-6">
+                <p className="text-xl font-semibold leading-snug sm:text-2xl">{card}</p>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+
+        <Reveal delay={d.painPoints.cards.length * 80}>
+          <p className="mx-auto mt-12 max-w-xl text-center text-2xl font-bold tracking-tight sm:text-3xl">
+            {d.painPoints.transition}
+          </p>
+        </Reveal>
+
+        <Reveal delay={d.painPoints.cards.length * 80 + 80}>
+          <div className="mx-auto mt-10 max-w-lg rounded-2xl border border-accent/40 bg-accent/5 p-6 sm:p-8">
+            <p className="font-heading text-lg font-semibold text-accent">{d.painPoints.withReviixTitle}</p>
+            <ul className="mt-4 flex flex-col gap-2.5">
+              {d.painPoints.withReviixItems.map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <IconCheck className="mt-0.5 size-4 shrink-0 text-accent" />
+                  <span className="text-sm text-text sm:text-base">{item}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6 flex justify-center">
+              <ButtonLink href="/onboarding?nouveau=1" size="lg" className="w-full sm:w-auto">
+                {d.painPoints.cta}
+              </ButtonLink>
+            </div>
+          </div>
+        </Reveal>
+      </section>
+
       {/* 4. Comment ça marche */}
       <section id="comment-ca-marche" className="mx-auto max-w-5xl scroll-mt-20 px-4 pt-20 pb-4 sm:px-6">
         <Reveal>

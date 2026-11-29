@@ -1,13 +1,24 @@
 /**
- * The 3 qualification screens added after "quelle moyenne veux-tu
- * atteindre ?" and before the analyzing animation (components/onboarding/
- * wizard.tsx) — a tester asked for the onboarding to actually use what the
- * student says is hard for them, not just their grades. Answers are
- * stored as-is in profiles.onboarding_reponses (jsonb — see supabase/
- * migrations/0018_onboarding_reponses.sql) and never feed
+ * The onboarding's personalization screens (components/onboarding/
+ * wizard.tsx, all asked right after signup and before "moyenne actuelle" —
+ * see the brief's reordering) — a tester asked for the onboarding to
+ * actually use what the student says is hard for them, not just their
+ * grades. Answers are stored as-is in profiles.onboarding_reponses (jsonb
+ * — see supabase/migrations/0018_onboarding_reponses.sql) and never feed
  * lib/examen/goal-calc.ts's minutes/day calculation: they only drive the
- * result screen's "Ce que tu as dit, et comment Reviix t'aide" box
- * (REVIIX_HELP_BY_BLOCAGE below) — saying otherwise would be dishonest.
+ * result screen's "Ce que tu as dit"/"Comment Reviix t'aide" boxes
+ * (wizard.tsx) — saying otherwise would be dishonest.
+ *
+ * This list used to be 8 questions (3 "qualification" ones plus 5
+ * "personalization" ones added later) with 3 near-duplicate pairs asking
+ * the same thing twice in slightly different words — methodeRevision/
+ * methodeActuelle ("comment tu révises"), prochainExamen/delaiExamen
+ * ("pour quand ton examen"), blocages/difficulteRevision ("ta plus grande
+ * difficulté"). One side of each pair was removed (methodeActuelle,
+ * delaiExamen, and blocages survive — the better-worded or more
+ * informative one of each pair); a profile with a stale value under the
+ * removed key (methodeRevision/prochainExamen/difficulteRevision) simply
+ * has it ignored by every reader below, never blocking a resume.
  */
 
 export const BLOCAGE_OPTIONS = [
@@ -21,20 +32,6 @@ export const BLOCAGE_OPTIONS = [
 ] as const;
 export type BlocageOption = (typeof BLOCAGE_OPTIONS)[number];
 
-export const METHODE_REVISION_OPTIONS = ["relit", "recopie", "fiches_maison", "revise_peu"] as const;
-export type MethodeRevisionOption = (typeof METHODE_REVISION_OPTIONS)[number];
-
-export const PROCHAIN_EXAMEN_OPTIONS = ["cette_semaine", "ce_mois", "dans_2_3_mois", "pas_de_date"] as const;
-export type ProchainExamenOption = (typeof PROCHAIN_EXAMEN_OPTIONS)[number];
-
-/**
- * The 5 extra personalization screens added right after signup (see
- * wizard.tsx, between "prénom" and "moyenne actuelle") — distinct from the
- * 3 qualification screens above, which stay exactly as they were. Answers
- * are stored the same way: as-is in profiles.onboarding_reponses, never
- * fed into lib/examen/goal-calc.ts's minutes/day calculation — they only
- * drive the result screen's "Ce que tu as dit" box (see wizard.tsx).
- */
 export const FREQUENCE_REVISION_OPTIONS = [
   "veille_examen",
   "quelques_jours_avant",
@@ -42,14 +39,6 @@ export const FREQUENCE_REVISION_OPTIONS = [
   "revise_presque_pas",
 ] as const;
 export type FrequenceRevisionOption = (typeof FREQUENCE_REVISION_OPTIONS)[number];
-
-export const DIFFICULTE_REVISION_OPTIONS = [
-  "ne_sait_pas_par_ou_commencer",
-  "manque_de_motivation",
-  "oublie_vite",
-  "manque_de_temps",
-] as const;
-export type DifficulteRevisionOption = (typeof DIFFICULTE_REVISION_OPTIONS)[number];
 
 export const METHODE_ACTUELLE_OPTIONS = [
   "relit_cours",
@@ -97,15 +86,12 @@ export type TrialStep = (typeof TRIAL_STEPS)[number];
 
 /** The exact shape stored in profiles.onboarding_reponses. All optional —
  * each screen's answer is saved independently as it's answered (see
- * wizard.tsx's handleBlocagesContinue/handleMethodeRevisionContinue/
- * handleProchainExamenContinue), so a reload mid-flow can tell which of
- * the 3 is still missing (app/onboarding/page.tsx's resume bucket). */
+ * wizard.tsx's handleBlocagesContinue/handleFrequenceRevisionChoose/etc.),
+ * so a reload mid-flow can tell which one is still missing
+ * (app/onboarding/page.tsx's resume bucket). */
 export interface OnboardingReponses {
   blocages?: BlocageOption[];
-  methodeRevision?: MethodeRevisionOption;
-  prochainExamen?: ProchainExamenOption;
   frequenceRevision?: FrequenceRevisionOption;
-  difficulteRevision?: DifficulteRevisionOption;
   methodeActuelle?: MethodeActuelleOption;
   delaiExamen?: DelaiExamenOption;
   lieuRevision?: LieuRevisionOption;
@@ -124,20 +110,8 @@ export function isValidBlocages(value: unknown): value is BlocageOption[] {
   return Array.isArray(value) && value.length > 0 && value.every((v) => (BLOCAGE_OPTIONS as readonly string[]).includes(v));
 }
 
-export function isValidMethodeRevision(value: unknown): value is MethodeRevisionOption {
-  return typeof value === "string" && (METHODE_REVISION_OPTIONS as readonly string[]).includes(value);
-}
-
-export function isValidProchainExamen(value: unknown): value is ProchainExamenOption {
-  return typeof value === "string" && (PROCHAIN_EXAMEN_OPTIONS as readonly string[]).includes(value);
-}
-
 export function isValidFrequenceRevision(value: unknown): value is FrequenceRevisionOption {
   return typeof value === "string" && (FREQUENCE_REVISION_OPTIONS as readonly string[]).includes(value);
-}
-
-export function isValidDifficulteRevision(value: unknown): value is DifficulteRevisionOption {
-  return typeof value === "string" && (DIFFICULTE_REVISION_OPTIONS as readonly string[]).includes(value);
 }
 
 export function isValidMethodeActuelle(value: unknown): value is MethodeActuelleOption {

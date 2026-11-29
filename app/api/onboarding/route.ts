@@ -7,10 +7,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import {
   isValidBlocages,
-  isValidMethodeRevision,
-  isValidProchainExamen,
   isValidFrequenceRevision,
-  isValidDifficulteRevision,
   isValidMethodeActuelle,
   isValidDelaiExamen,
   isValidLieuRevision,
@@ -18,11 +15,8 @@ import {
   isValidTrialStep,
   isValidTrialExamenDate,
   type BlocageOption,
-  type MethodeRevisionOption,
   type OnboardingReponses,
-  type ProchainExamenOption,
   type FrequenceRevisionOption,
-  type DifficulteRevisionOption,
   type MethodeActuelleOption,
   type DelaiExamenOption,
   type LieuRevisionOption,
@@ -45,18 +39,12 @@ interface OnboardingBody {
   /** The "moyenne générale" onboarding screens — /20 scale. */
   moyenneGeneraleDepart?: number;
   objectifMoyenne?: number;
-  /** The 3 qualification screens after "objectif" (see wizard.tsx and
-   * lib/onboarding/qualification.ts) — each saved independently as its
-   * own screen is answered, merged into profiles.onboarding_reponses
-   * below rather than overwriting it. */
+  /** The personalization screens, all asked right after signup and before
+   * "moyenne actuelle" (see wizard.tsx and lib/onboarding/qualification.ts)
+   * — each saved independently as its own screen is answered, merged into
+   * profiles.onboarding_reponses below rather than overwriting it. */
   blocages?: BlocageOption[];
-  methodeRevision?: MethodeRevisionOption;
-  prochainExamen?: ProchainExamenOption;
-  /** The 5 extra personalization screens, right after signup (see
-   * wizard.tsx and lib/onboarding/qualification.ts) — same
-   * save-as-answered pattern as the 3 above. */
   frequenceRevision?: FrequenceRevisionOption;
-  difficulteRevision?: DifficulteRevisionOption;
   methodeActuelle?: MethodeActuelleOption;
   delaiExamen?: DelaiExamenOption;
   lieuRevision?: LieuRevisionOption;
@@ -134,16 +122,7 @@ export async function POST(request: Request) {
   if (body.blocages !== undefined && !isValidBlocages(body.blocages)) {
     return NextResponse.json({ error: t.errors.common.missingOrInvalidFields }, { status: 400 });
   }
-  if (body.methodeRevision !== undefined && !isValidMethodeRevision(body.methodeRevision)) {
-    return NextResponse.json({ error: t.errors.common.missingOrInvalidFields }, { status: 400 });
-  }
-  if (body.prochainExamen !== undefined && !isValidProchainExamen(body.prochainExamen)) {
-    return NextResponse.json({ error: t.errors.common.missingOrInvalidFields }, { status: 400 });
-  }
   if (body.frequenceRevision !== undefined && !isValidFrequenceRevision(body.frequenceRevision)) {
-    return NextResponse.json({ error: t.errors.common.missingOrInvalidFields }, { status: 400 });
-  }
-  if (body.difficulteRevision !== undefined && !isValidDifficulteRevision(body.difficulteRevision)) {
     return NextResponse.json({ error: t.errors.common.missingOrInvalidFields }, { status: 400 });
   }
   if (body.methodeActuelle !== undefined && !isValidMethodeActuelle(body.methodeActuelle)) {
@@ -204,16 +183,17 @@ export async function POST(request: Request) {
   if (body.moyenneGeneraleDepart !== undefined) fields.moyenne_generale_depart = body.moyenneGeneraleDepart;
   if (body.objectifMoyenne !== undefined) fields.objectif_moyenne = body.objectifMoyenne;
 
-  // Every one of these screens (the 3 original qualification screens, the
-  // 5 personalization screens, and the trial's own resume progress) saves
-  // on its own — merge rather than overwrite, or answering one would wipe
-  // out another already saved into the same jsonb column.
+  // Every one of these screens (the personalization screens and the
+  // trial's own resume progress) saves on its own — merge rather than
+  // overwrite, or answering one would wipe out another already saved
+  // into the same jsonb column. A profile that still carries a stale
+  // value under a removed key (methodeRevision/prochainExamen/
+  // difficulteRevision — see qualification.ts's doc comment) is
+  // completely unaffected: nothing here reads or writes those keys
+  // anymore, so a merge just leaves them sitting there, inert.
   const reponsesFields: (keyof OnboardingReponses)[] = [
     "blocages",
-    "methodeRevision",
-    "prochainExamen",
     "frequenceRevision",
-    "difficulteRevision",
     "methodeActuelle",
     "delaiExamen",
     "lieuRevision",
@@ -229,10 +209,7 @@ export async function POST(request: Request) {
       .maybeSingle();
     const merged: OnboardingReponses = { ...((current?.onboarding_reponses as OnboardingReponses | null) ?? {}) };
     if (body.blocages !== undefined) merged.blocages = body.blocages;
-    if (body.methodeRevision !== undefined) merged.methodeRevision = body.methodeRevision;
-    if (body.prochainExamen !== undefined) merged.prochainExamen = body.prochainExamen;
     if (body.frequenceRevision !== undefined) merged.frequenceRevision = body.frequenceRevision;
-    if (body.difficulteRevision !== undefined) merged.difficulteRevision = body.difficulteRevision;
     if (body.methodeActuelle !== undefined) merged.methodeActuelle = body.methodeActuelle;
     if (body.delaiExamen !== undefined) merged.delaiExamen = body.delaiExamen;
     if (body.lieuRevision !== undefined) merged.lieuRevision = body.lieuRevision;

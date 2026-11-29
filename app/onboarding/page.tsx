@@ -54,41 +54,45 @@ export default async function OnboardingPage() {
   // components/onboarding/wizard.tsx's handlePrenomContinue), and the
   // flow no longer asks for a rhythm at all (see ASSUMED_DAYS_PER_WEEK),
   // so an authenticated-but-incomplete profile falls into one of these
-  // checkpoints:
+  // checkpoints. All 5 personalization screens now come BEFORE the two
+  // moyenne screens (see wizard.tsx's STEP_ORDER) — the order below
+  // mirrors that:
   //  - classe_cycle still null: signup happened without ever doing
   //    onboarding at all (e.g. a direct visit to /signup) — start from
   //    the very first question.
   //  - classe_cycle set, one of the 5 personalization screens not yet
   //    answered: resume at the first missing one — each saves its own
   //    jsonb key as it's answered (see wizard.tsx), a precise signal.
-  //  - all 5 answered, moyenne_generale_depart still null: the normal
-  //    case right after them — resume at "moyenneActuelle".
-  //  - moyenne_generale_depart set, no "blocages" answer yet: resume at
-  //    "moyenneObjectif". Not a precise checkpoint — objectif_moyenne is
+  //  - all 5 answered, moyenne_generale_depart still null: resume at
+  //    "moyenneActuelle", the first of the two now-last screens.
+  //  - moyenne_generale_depart set: resume at "moyenneObjectif", the
+  //    final rung. Not a precise checkpoint — objectif_moyenne is
   //    NOT NULL DEFAULT 10 (migration 0016), so it can never distinguish
   //    "never touched" from "touched, then moved on" the way the nullable
   //    moyenne_generale_depart can. Re-confirming a quick slider pick is
   //    the accepted cost (this mirrors a pre-existing gap: analyzing/
   //    result were never separately resumable either).
-  //  - "blocages" answered, no "methodeRevision" yet: resume there — the
-  //    jsonb's own keys ARE a precise signal, unlike objectif_moyenne.
-  //  - "methodeRevision" answered too: resume at "prochainExamen" — the
-  //    last rung, whether its own answer is missing or (a reload right
-  //    after answering it, before the client-only analyzing/result
-  //    screens finish) already present.
   //  - onboarding_completed already true but the trial isn't finished
   //    (see trialFinished above): resume directly inside the trial, at
   //    reponses.trialStep — never re-asking the qualification/moyenne
   //    questions it already answered to get there.
+  //
+  // Three personalization questions were removed as duplicates
+  // (methodeRevision, prochainExamen, difficulteRevision — see
+  // lib/onboarding/qualification.ts's doc comment). A profile that still
+  // carries those stale jsonb keys from before this change is never
+  // blocked: OnboardingReponses no longer has fields for them, this
+  // checkpoint logic never reads them, and resuming simply re-asks the
+  // surviving equivalent question if it wasn't separately answered.
   const initialStep: Step =
     profile?.onboarding_completed && !trialFinished
       ? (reponses.trialStep as Step)
       : !profile?.classe_cycle
         ? "classe"
-        : !reponses.frequenceRevision
-          ? "frequenceRevision"
-          : !reponses.difficulteRevision
-            ? "difficulteRevision"
+        : !reponses.blocages
+          ? "blocages"
+          : !reponses.frequenceRevision
+            ? "frequenceRevision"
             : !reponses.methodeActuelle
               ? "methodeActuelle"
               : !reponses.delaiExamen
@@ -97,11 +101,7 @@ export default async function OnboardingPage() {
                   ? "lieuRevision"
                   : profile?.moyenne_generale_depart == null
                     ? "moyenneActuelle"
-                    : !reponses.blocages
-                      ? "moyenneObjectif"
-                      : !reponses.methodeRevision
-                        ? "methodeRevision"
-                        : "prochainExamen";
+                    : "moyenneObjectif";
 
   return (
     <OnboardingWizard
@@ -115,10 +115,7 @@ export default async function OnboardingPage() {
         moyenneGeneraleDepart: profile?.moyenne_generale_depart,
         objectifMoyenne: profile?.objectif_moyenne,
         blocages: reponses.blocages,
-        methodeRevision: reponses.methodeRevision,
-        prochainExamen: reponses.prochainExamen,
         frequenceRevision: reponses.frequenceRevision,
-        difficulteRevision: reponses.difficulteRevision,
         methodeActuelle: reponses.methodeActuelle,
         delaiExamen: reponses.delaiExamen,
         lieuRevision: reponses.lieuRevision,

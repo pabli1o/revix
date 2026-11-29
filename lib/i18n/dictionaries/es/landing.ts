@@ -25,6 +25,29 @@ export const landing: LandingDict = {
   heroPhone: {
     fromCaption: (value: string) => `Inicio: ${value}`,
   },
+  painPoints: {
+    title: "¿Te sientes identificado?",
+    cards: [
+      "La noche antes del examen, abres tus apuntes y ni siquiera sabes por dónde empezar.",
+      "Relees la misma página tres veces y sientes que no retienes nada.",
+      "Pasaste horas copiando tus apuntes, y el día del examen, se te queda la mente en blanco.",
+      "Ves tu nota en el examen y piensas: pero si había repasado.",
+      "Quedan tres días, diez temas, y ningún plan.",
+      "Los demás parecen entenderlo todo. Tú eres el que duda.",
+      "Por la noche te sientes culpable por no haber trabajado lo suficiente.",
+      "Tu media no sube, y ya no sabes qué cambiar.",
+      "Tienes miedo de decepcionar, de repetir curso, de cerrarte puertas para el futuro.",
+    ],
+    transition: "El problema no eres tú. Es el método. Nadie te ha enseñado a repasar.",
+    withReviixTitle: "Con Reviix",
+    withReviixItems: [
+      "Tus fichas de repaso en menos de 2 minutos.",
+      "Un planning hasta tu examen.",
+      "Un cuestionario para entrenarte.",
+      "Un objetivo de nota, con el tiempo que necesitas dedicarle.",
+    ],
+    cta: "Generar mis fichas",
+  },
   howItWorks: {
     title: "Cómo funciona",
     steps: [
@@ -111,7 +134,7 @@ export const landing: LandingDict = {
     ],
   },
   finalCta: {
-    title: "¿Listo para repasar más rápido?",
+    title: "Dentro de un mes, puedes estar exactamente en el mismo punto que hoy. O haber cambiado tu forma de repasar.",
     button: "Generar mis fichas",
   },
   footer: {

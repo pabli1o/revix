@@ -25,6 +25,29 @@ export const landing: LandingDict = {
   heroPhone: {
     fromCaption: (value: string) => `Start: ${value}`,
   },
+  painPoints: {
+    title: "Does this sound like you?",
+    cards: [
+      "The night before the exam, you open your notes again and don't even know where to start.",
+      "You reread the same page three times and feel like nothing's sticking.",
+      "You spent hours copying out your notes, and on the day, your mind goes blank.",
+      "You see your grade on the paper and think: but I did revise.",
+      "Three days left, ten chapters, and no plan.",
+      "Everyone else seems to get it. You're the one who doubts.",
+      "At night, you feel guilty for not working hard enough.",
+      "Your average won't budge, and you don't know what to change anymore.",
+      "You're afraid of disappointing people, of failing your year, of closing doors for later.",
+    ],
+    transition: "The problem isn't you. It's the method. No one ever taught you how to revise.",
+    withReviixTitle: "With Reviix",
+    withReviixItems: [
+      "Your study notes in under 2 minutes.",
+      "A schedule that runs up to your exam.",
+      "A quiz to test yourself.",
+      "A grade goal, with the time it actually takes.",
+    ],
+    cta: "Generate my study notes",
+  },
   howItWorks: {
     title: "How it works",
     steps: [
@@ -111,7 +134,7 @@ export const landing: LandingDict = {
     ],
   },
   finalCta: {
-    title: "Ready to review faster?",
+    title: "In a month, you could be in the exact same place as today. Or have changed how you revise.",
     button: "Generate my study notes",
   },
   footer: {

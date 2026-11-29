@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isValidBlocages,
-  isValidMethodeRevision,
-  isValidProchainExamen,
   isValidFrequenceRevision,
-  isValidDifficulteRevision,
   isValidMethodeActuelle,
   isValidDelaiExamen,
   isValidLieuRevision,
@@ -33,28 +30,6 @@ describe("isValidBlocages", () => {
   });
 });
 
-describe("isValidMethodeRevision", () => {
-  it("accepts a known option", () => {
-    expect(isValidMethodeRevision("fiches_maison")).toBe(true);
-  });
-
-  it("rejects an unknown or non-string value", () => {
-    expect(isValidMethodeRevision("autre")).toBe(false);
-    expect(isValidMethodeRevision(42)).toBe(false);
-  });
-});
-
-describe("isValidProchainExamen", () => {
-  it("accepts a known option", () => {
-    expect(isValidProchainExamen("dans_2_3_mois")).toBe(true);
-  });
-
-  it("rejects an unknown or non-string value", () => {
-    expect(isValidProchainExamen("jamais")).toBe(false);
-    expect(isValidProchainExamen(null)).toBe(false);
-  });
-});
-
 describe("isValidFrequenceRevision", () => {
   it("accepts a known option", () => {
     expect(isValidFrequenceRevision("regulierement_semaine")).toBe(true);
@@ -63,17 +38,6 @@ describe("isValidFrequenceRevision", () => {
   it("rejects an unknown or non-string value", () => {
     expect(isValidFrequenceRevision("jamais")).toBe(false);
     expect(isValidFrequenceRevision(null)).toBe(false);
-  });
-});
-
-describe("isValidDifficulteRevision", () => {
-  it("accepts a known option", () => {
-    expect(isValidDifficulteRevision("oublie_vite")).toBe(true);
-  });
-
-  it("rejects an unknown or non-string value", () => {
-    expect(isValidDifficulteRevision("autre")).toBe(false);
-    expect(isValidDifficulteRevision(42)).toBe(false);
   });
 });
 

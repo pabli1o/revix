@@ -9,15 +9,16 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import { useCountUp } from "@/components/ui/use-count-up";
 import { AnalyzingScreen } from "@/components/ui/analyzing-screen";
 import { Confetti } from "@/components/ui/confetti";
-import { Card } from "@/components/ui/card";
 import { GradeSlider } from "@/components/examen/grade-slider";
 import { CalendarPicker } from "@/components/planning/calendar-picker";
 import { consumeResumeFicheCreation } from "@/components/fiches/new/resume-flag";
 import { clearDraftSources } from "@/components/fiches/new/local-draft";
 import { saveLocalOnboarding, loadLocalOnboarding, clearLocalOnboarding } from "./local-onboarding";
 import { TrialNextButton, TRIAL_CONTENT_BOTTOM_PADDING } from "./trial-next-button";
+import { TrialLoadingScreen } from "./trial-loading-screen";
 import { TrialFicheScreen } from "./trial-fiche-screen";
 import { TrialPlanningScreen } from "./trial-planning-screen";
+import { TrialQuizScreen } from "./trial-quiz-screen";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { resolveGradeScale, formatGrade } from "@/lib/i18n/grade-scale";
@@ -34,19 +35,13 @@ import { PricingCards } from "@/components/abonnement/pricing-cards";
 import { DEMO_COURSES } from "@/lib/onboarding/demo-course";
 import {
   BLOCAGE_OPTIONS,
-  METHODE_REVISION_OPTIONS,
-  PROCHAIN_EXAMEN_OPTIONS,
   FREQUENCE_REVISION_OPTIONS,
-  DIFFICULTE_REVISION_OPTIONS,
   METHODE_ACTUELLE_OPTIONS,
   DELAI_EXAMEN_OPTIONS,
   LIEU_REVISION_OPTIONS,
   TRIAL_COURSE_IDS,
   type BlocageOption,
-  type MethodeRevisionOption,
-  type ProchainExamenOption,
   type FrequenceRevisionOption,
-  type DifficulteRevisionOption,
   type MethodeActuelleOption,
   type DelaiExamenOption,
   type LieuRevisionOption,
@@ -85,24 +80,17 @@ function roundToNearestMinutesOption(minutes: number): number {
   );
 }
 
-/** Exactly 15s, per the brief — AnalyzingScreen's `totalDurationMs`
- * scales its default ~7.2s timing proportionally to hit this exactly. */
-const TRIAL_ANALYZING_DURATION_MS = 15_000;
-
 export type Step =
   | "classe"
   | "niveau"
   | "prenom"
+  | "blocages"
   | "frequenceRevision"
-  | "difficulteRevision"
   | "methodeActuelle"
   | "delaiExamen"
   | "lieuRevision"
   | "moyenneActuelle"
   | "moyenneObjectif"
-  | "blocages"
-  | "methodeRevision"
-  | "prochainExamen"
   | "analyzing"
   | "result"
   | "trialCourse"
@@ -112,20 +100,21 @@ export type Step =
   | "trialPlanning"
   | "trialQuiz"
   | "trialPaiement";
+// Every personalization question comes before the 2 moyenne screens,
+// which are always last right before the analyzing animation — see the
+// brief's reordering. (analyzing/result/trial* are deliberately excluded:
+// they've never shown the form progress bar.)
 const STEP_ORDER: Step[] = [
   "classe",
   "niveau",
   "prenom",
+  "blocages",
   "frequenceRevision",
-  "difficulteRevision",
   "methodeActuelle",
   "delaiExamen",
   "lieuRevision",
   "moyenneActuelle",
   "moyenneObjectif",
-  "blocages",
-  "methodeRevision",
-  "prochainExamen",
 ];
 
 /** What the server already knows about an authenticated-but-incomplete
@@ -141,10 +130,7 @@ export interface OnboardingPrefill {
   moyenneGeneraleDepart?: number | null;
   objectifMoyenne?: number | null;
   blocages?: BlocageOption[] | null;
-  methodeRevision?: MethodeRevisionOption | null;
-  prochainExamen?: ProchainExamenOption | null;
   frequenceRevision?: FrequenceRevisionOption | null;
-  difficulteRevision?: DifficulteRevisionOption | null;
   methodeActuelle?: MethodeActuelleOption | null;
   delaiExamen?: DelaiExamenOption | null;
   lieuRevision?: LieuRevisionOption | null;
@@ -190,22 +176,14 @@ export function OnboardingWizard({
     prefill?.objectifMoyenne ?? DEFAULT_STARTING_AVERAGE + DEFAULT_GOAL_OFFSET,
   );
   const [blocages, setBlocages] = useState<BlocageOption[]>(prefill?.blocages ?? []);
-  const [methodeRevision, setMethodeRevision] = useState<MethodeRevisionOption | null>(
-    prefill?.methodeRevision ?? null,
-  );
-  const [prochainExamen, setProchainExamen] = useState<ProchainExamenOption | null>(
-    prefill?.prochainExamen ?? null,
-  );
   const [calcResult, setCalcResult] = useState<GeneralGoalCalcResult | null>(null);
   const [analysisRun, setAnalysisRun] = useState(0);
 
-  // The 5 extra personalization screens (see lib/onboarding/qualification.ts) —
-  // asked right after signup, before "moyenne actuelle".
+  // Every personalization screen (see lib/onboarding/qualification.ts) —
+  // asked right after signup, before "moyenne actuelle"/"moyenne visée"
+  // (the brief's reordering — both moyenne screens are always last).
   const [frequenceRevision, setFrequenceRevision] = useState<FrequenceRevisionOption | null>(
     prefill?.frequenceRevision ?? null,
-  );
-  const [difficulteRevision, setDifficulteRevision] = useState<DifficulteRevisionOption | null>(
-    prefill?.difficulteRevision ?? null,
   );
   const [methodeActuelle, setMethodeActuelle] = useState<MethodeActuelleOption | null>(
     prefill?.methodeActuelle ?? null,
@@ -213,14 +191,19 @@ export function OnboardingWizard({
   const [delaiExamen, setDelaiExamen] = useState<DelaiExamenOption | null>(prefill?.delaiExamen ?? null);
   const [lieuRevision, setLieuRevision] = useState<LieuRevisionOption | null>(prefill?.lieuRevision ?? null);
 
+  // Whether a real moyenne has actually been saved — true immediately on
+  // resume (prefill carries the profile's real value) or once
+  // handleMoyenneActuelleContinue's own POST succeeds. Distinct from the
+  // local `moyenneActuelle` state itself, which always holds a number
+  // (defaults to 10) even before anything was ever answered — used by the
+  // trial's payment screen (item A) to decide whether to show the
+  // personalized headline or its no-moyenne fallback.
+  const [moyenneAnswered, setMoyenneAnswered] = useState(prefill?.moyenneGeneraleDepart != null);
+
   // The "Découvrir Reviix" trial (non-subscribers only — see handleFinish).
   const [trialCourseId, setTrialCourseId] = useState<TrialCourseId | null>(prefill?.trialCourseId ?? null);
   const [trialAnalysisRun, setTrialAnalysisRun] = useState(0);
   const [trialExamenDate, setTrialExamenDate] = useState<string | null>(prefill?.trialExamenDate ?? null);
-  const [trialQuizIndex, setTrialQuizIndex] = useState(0);
-  const [trialQuizSelected, setTrialQuizSelected] = useState<number | null>(null);
-  const [trialQuizConfirmed, setTrialQuizConfirmed] = useState<[boolean, boolean]>([false, false]);
-  const [trialQuizAnswers, setTrialQuizAnswers] = useState<[number | null, number | null]>([null, null]);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -298,15 +281,36 @@ export function OnboardingWizard({
       setError(data?.error ?? t.onboarding.genericError);
       return;
     }
-    setStep("frequenceRevision");
+    setStep("blocages");
   }
 
   /** Authenticated-only from here on (anonymous mode never reaches past
    * prénom — see handlePrenomContinue above) — each remaining screen
    * saves straight to the profile as it's answered, "au fil des écrans",
-   * rather than waiting for the final "Terminer". The 5 handlers below
-   * (frequenceRevision → lieuRevision) are the new personalization
-   * screens, inserted right after signup and before "moyenne actuelle". */
+   * rather than waiting for the final "Terminer". Every personalization
+   * screen now comes before "moyenne actuelle"/"moyenne visée" (the
+   * brief's reordering) — blocages first, then the 4 handlers below. */
+  function toggleBlocage(value: BlocageOption) {
+    setBlocages((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]));
+  }
+
+  async function handleBlocagesContinue() {
+    setError(null);
+    setSubmitting(true);
+    const res = await fetch("/api/onboarding", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ blocages }),
+    });
+    setSubmitting(false);
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      setError(data?.error ?? t.onboarding.genericError);
+      return;
+    }
+    setStep("frequenceRevision");
+  }
+
   async function handleFrequenceRevisionChoose(value: FrequenceRevisionOption) {
     setFrequenceRevision(value);
     setError(null);
@@ -315,24 +319,6 @@ export function OnboardingWizard({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ frequenceRevision: value }),
-    });
-    setSubmitting(false);
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as { error?: string } | null;
-      setError(data?.error ?? t.onboarding.genericError);
-      return;
-    }
-    setStep("difficulteRevision");
-  }
-
-  async function handleDifficulteRevisionChoose(value: DifficulteRevisionOption) {
-    setDifficulteRevision(value);
-    setError(null);
-    setSubmitting(true);
-    const res = await fetch("/api/onboarding", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ difficulteRevision: value }),
     });
     setSubmitting(false);
     if (!res.ok) {
@@ -407,6 +393,7 @@ export function OnboardingWizard({
       body: JSON.stringify({ moyenneGeneraleDepart: moyenneActuelle }),
     });
     setSubmitting(false);
+    setMoyenneAnswered(true);
     if (!res.ok) {
       const data = (await res.json().catch(() => null)) as { error?: string } | null;
       setError(data?.error ?? t.onboarding.genericError);
@@ -415,78 +402,19 @@ export function OnboardingWizard({
     setStep("moyenneObjectif");
   }
 
+  /** The last personalization screen — now that every question that could
+   * inform the result screen is in, this also computes the actual plan
+   * and moves straight to the analyzing animation (previously a separate
+   * trailing qualification screen did this; those screens now all come
+   * BEFORE the moyenne screens — see the brief's reordering). */
   async function handleObjectifValidate() {
+    if (!cycle) return;
     setError(null);
     setSubmitting(true);
     const res = await fetch("/api/onboarding", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ objectifMoyenne: moyenneObjectif }),
-    });
-    setSubmitting(false);
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as { error?: string } | null;
-      setError(data?.error ?? t.onboarding.genericError);
-      return;
-    }
-    // computeGeneralStudyPlan now runs after the 3 qualification screens
-    // below (see handleProchainExamenChoose) — this screen just saves the
-    // goal and moves on.
-    setStep("blocages");
-  }
-
-  function toggleBlocage(value: BlocageOption) {
-    setBlocages((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]));
-  }
-
-  async function handleBlocagesContinue() {
-    setError(null);
-    setSubmitting(true);
-    const res = await fetch("/api/onboarding", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ blocages }),
-    });
-    setSubmitting(false);
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as { error?: string } | null;
-      setError(data?.error ?? t.onboarding.genericError);
-      return;
-    }
-    setStep("methodeRevision");
-  }
-
-  async function handleMethodeRevisionChoose(value: MethodeRevisionOption) {
-    setMethodeRevision(value);
-    setError(null);
-    setSubmitting(true);
-    const res = await fetch("/api/onboarding", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ methodeRevision: value }),
-    });
-    setSubmitting(false);
-    if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as { error?: string } | null;
-      setError(data?.error ?? t.onboarding.genericError);
-      return;
-    }
-    setStep("prochainExamen");
-  }
-
-  /** The last qualification screen — only now does the actual plan get
-   * computed (previously done right after "objectif", see
-   * handleObjectifValidate above), since every answer that could inform
-   * the result screen is in by this point. */
-  async function handleProchainExamenChoose(value: ProchainExamenOption) {
-    if (!cycle) return;
-    setProchainExamen(value);
-    setError(null);
-    setSubmitting(true);
-    const res = await fetch("/api/onboarding", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prochainExamen: value }),
     });
     setSubmitting(false);
     if (!res.ok) {
@@ -559,8 +487,10 @@ export function OnboardingWizard({
         moyenneGeneraleDepart: moyenneActuelle,
         objectifMoyenne: moyenneObjectif,
         blocages,
-        methodeRevision,
-        prochainExamen,
+        frequenceRevision,
+        methodeActuelle,
+        delaiExamen,
+        lieuRevision,
         complete: true,
         // A non-subscriber never gets the free real generation this used
         // to lead to (see lib/subscription/gate.ts) — instead they try
@@ -637,28 +567,6 @@ export function OnboardingWizard({
   function handleTrialQuizNext() {
     saveTrialProgress({ trialStep: "paiement" });
     setStep("trialPaiement");
-  }
-
-  function chooseTrialQuizAnswer(choiceIndex: number) {
-    setTrialQuizSelected(choiceIndex);
-  }
-
-  function confirmTrialQuizAnswer() {
-    if (trialQuizSelected === null) return;
-    setTrialQuizConfirmed((prev) => {
-      const next = [...prev] as [boolean, boolean];
-      next[trialQuizIndex] = true;
-      return next;
-    });
-    setTrialQuizAnswers((prev) => {
-      const next = [...prev] as [number | null, number | null];
-      next[trialQuizIndex] = trialQuizSelected;
-      return next;
-    });
-    if (trialQuizIndex === 0) {
-      setTrialQuizIndex(1);
-      setTrialQuizSelected(null);
-    }
   }
 
   function handleContinueWithoutSubscription() {
@@ -765,11 +673,43 @@ export function OnboardingWizard({
           </div>
         )}
 
-        {step === "frequenceRevision" && (
+        {step === "blocages" && (
           <div>
             <button
               type="button"
               onClick={() => setStep("prenom")}
+              className="mb-4 rounded-full border border-border bg-black/[0.03] px-4 py-1.5 text-sm text-text-muted transition-colors hover:border-accent hover:text-accent"
+            >
+              ← {t.common.back}
+            </button>
+            <h1 className="font-heading text-2xl font-semibold">{t.onboarding.blocages.title}</h1>
+            <p className="mt-1 text-sm text-text-muted">{t.onboarding.blocages.subtitle}</p>
+            <div className="mt-6 flex flex-col gap-3">
+              {BLOCAGE_OPTIONS.map((value) => (
+                <ChoiceCard
+                  key={value}
+                  title={t.onboarding.blocages.options[value]}
+                  selected={blocages.includes(value)}
+                  onClick={() => toggleBlocage(value)}
+                />
+              ))}
+            </div>
+            <Button
+              className="mt-6 w-full"
+              disabled={blocages.length === 0 || submitting}
+              onClick={handleBlocagesContinue}
+            >
+              {t.onboarding.blocages.continuer}
+            </Button>
+            {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+          </div>
+        )}
+
+        {step === "frequenceRevision" && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setStep("blocages")}
               className="mb-4 rounded-full border border-border bg-black/[0.03] px-4 py-1.5 text-sm text-text-muted transition-colors hover:border-accent hover:text-accent"
             >
               ← {t.common.back}
@@ -790,36 +730,11 @@ export function OnboardingWizard({
           </div>
         )}
 
-        {step === "difficulteRevision" && (
-          <div>
-            <button
-              type="button"
-              onClick={() => setStep("frequenceRevision")}
-              className="mb-4 rounded-full border border-border bg-black/[0.03] px-4 py-1.5 text-sm text-text-muted transition-colors hover:border-accent hover:text-accent"
-            >
-              ← {t.common.back}
-            </button>
-            <h1 className="font-heading text-2xl font-semibold">{t.onboarding.difficulteRevision.title}</h1>
-            <div className="mt-6 flex flex-col gap-3">
-              {DIFFICULTE_REVISION_OPTIONS.map((value) => (
-                <ChoiceCard
-                  key={value}
-                  title={t.onboarding.difficulteRevision.options[value]}
-                  selected={difficulteRevision === value}
-                  disabled={submitting}
-                  onClick={() => handleDifficulteRevisionChoose(value)}
-                />
-              ))}
-            </div>
-            {error && <p className="mt-3 text-sm text-danger">{error}</p>}
-          </div>
-        )}
-
         {step === "methodeActuelle" && (
           <div>
             <button
               type="button"
-              onClick={() => setStep("difficulteRevision")}
+              onClick={() => setStep("frequenceRevision")}
               className="mb-4 rounded-full border border-border bg-black/[0.03] px-4 py-1.5 text-sm text-text-muted transition-colors hover:border-accent hover:text-accent"
             >
               ← {t.common.back}
@@ -944,88 +859,6 @@ export function OnboardingWizard({
           </div>
         )}
 
-        {step === "blocages" && (
-          <div>
-            <button
-              type="button"
-              onClick={() => setStep("moyenneObjectif")}
-              className="mb-4 rounded-full border border-border bg-black/[0.03] px-4 py-1.5 text-sm text-text-muted transition-colors hover:border-accent hover:text-accent"
-            >
-              ← {t.common.back}
-            </button>
-            <h1 className="font-heading text-2xl font-semibold">{t.onboarding.blocages.title}</h1>
-            <p className="mt-1 text-sm text-text-muted">{t.onboarding.blocages.subtitle}</p>
-            <div className="mt-6 flex flex-col gap-3">
-              {BLOCAGE_OPTIONS.map((value) => (
-                <ChoiceCard
-                  key={value}
-                  title={t.onboarding.blocages.options[value]}
-                  selected={blocages.includes(value)}
-                  onClick={() => toggleBlocage(value)}
-                />
-              ))}
-            </div>
-            <Button
-              className="mt-6 w-full"
-              disabled={blocages.length === 0 || submitting}
-              onClick={handleBlocagesContinue}
-            >
-              {t.onboarding.blocages.continuer}
-            </Button>
-            {error && <p className="mt-3 text-sm text-danger">{error}</p>}
-          </div>
-        )}
-
-        {step === "methodeRevision" && (
-          <div>
-            <button
-              type="button"
-              onClick={() => setStep("blocages")}
-              className="mb-4 rounded-full border border-border bg-black/[0.03] px-4 py-1.5 text-sm text-text-muted transition-colors hover:border-accent hover:text-accent"
-            >
-              ← {t.common.back}
-            </button>
-            <h1 className="font-heading text-2xl font-semibold">{t.onboarding.methodeRevision.title}</h1>
-            <div className="mt-6 flex flex-col gap-3">
-              {METHODE_REVISION_OPTIONS.map((value) => (
-                <ChoiceCard
-                  key={value}
-                  title={t.onboarding.methodeRevision.options[value]}
-                  selected={methodeRevision === value}
-                  disabled={submitting}
-                  onClick={() => handleMethodeRevisionChoose(value)}
-                />
-              ))}
-            </div>
-            {error && <p className="mt-3 text-sm text-danger">{error}</p>}
-          </div>
-        )}
-
-        {step === "prochainExamen" && (
-          <div>
-            <button
-              type="button"
-              onClick={() => setStep("methodeRevision")}
-              className="mb-4 rounded-full border border-border bg-black/[0.03] px-4 py-1.5 text-sm text-text-muted transition-colors hover:border-accent hover:text-accent"
-            >
-              ← {t.common.back}
-            </button>
-            <h1 className="font-heading text-2xl font-semibold">{t.onboarding.prochainExamen.title}</h1>
-            <div className="mt-6 flex flex-col gap-3">
-              {PROCHAIN_EXAMEN_OPTIONS.map((value) => (
-                <ChoiceCard
-                  key={value}
-                  title={t.onboarding.prochainExamen.options[value]}
-                  selected={prochainExamen === value}
-                  disabled={submitting}
-                  onClick={() => handleProchainExamenChoose(value)}
-                />
-              ))}
-            </div>
-            {error && <p className="mt-3 text-sm text-danger">{error}</p>}
-          </div>
-        )}
-
         {step === "analyzing" && (
           <AnalyzingScreen
             key={analysisRun}
@@ -1118,7 +951,7 @@ export function OnboardingWizard({
                 </p>
               )}
 
-              {(frequenceRevision || difficulteRevision || methodeActuelle || delaiExamen || lieuRevision) && (
+              {(frequenceRevision || methodeActuelle || delaiExamen || lieuRevision) && (
                 <div className="mt-4 rounded-xl bg-bg-card p-4 text-left">
                   <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">
                     {t.onboarding.moyenne.result.ceQueTuAsDit.title}
@@ -1127,11 +960,6 @@ export function OnboardingWizard({
                     {frequenceRevision && (
                       <li className="text-sm text-text">
                         {t.onboarding.moyenne.result.ceQueTuAsDit.frequenceRevision[frequenceRevision]}
-                      </li>
-                    )}
-                    {difficulteRevision && (
-                      <li className="text-sm text-text">
-                        {t.onboarding.moyenne.result.ceQueTuAsDit.difficulteRevision[difficulteRevision]}
                       </li>
                     )}
                     {methodeActuelle && (
@@ -1205,7 +1033,7 @@ export function OnboardingWizard({
             <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">
               {t.onboarding.trial.ficheExempleLabel}
             </p>
-            <h1 className="mt-1 font-heading text-2xl font-semibold">{t.onboarding.trial.title}</h1>
+            <h1 className="mt-1 font-heading text-2xl font-semibold">{t.onboarding.trial.course.title}</h1>
             <p className="mt-2 text-sm text-text-muted">{t.onboarding.trial.course.subtitle}</p>
             <div className="mt-6 flex flex-col gap-3">
               {TRIAL_COURSE_IDS.map((id) => (
@@ -1226,34 +1054,27 @@ export function OnboardingWizard({
         )}
 
         {step === "trialAnalyzing" && (
-          <div className={TRIAL_CONTENT_BOTTOM_PADDING}>
-            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">
-              {t.onboarding.trial.ficheExempleLabel}
-            </p>
-            <h1 className="mt-1 mb-6 font-heading text-2xl font-semibold">{t.onboarding.trial.title}</h1>
-            <AnalyzingScreen
-              key={trialAnalysisRun}
-              totalDurationMs={TRIAL_ANALYZING_DURATION_MS}
-              spinnerLabel={t.onboarding.trial.analyzing.spinnerLabel}
-              items={[
-                t.onboarding.trial.analyzing.step1,
-                t.onboarding.trial.analyzing.step2,
-                t.onboarding.trial.analyzing.step3,
-              ]}
-              onDone={() => {
-                saveTrialProgress({ trialStep: "fiche" });
-                setStep("trialFiche");
-              }}
-            />
-            <TrialNextButton onClick={() => {}} disabled label={t.onboarding.trial.next} />
-          </div>
+          <TrialLoadingScreen
+            key={trialAnalysisRun}
+            labelText={t.onboarding.trial.ficheExempleLabel}
+            phases={[
+              t.onboarding.trial.loading.phase1,
+              t.onboarding.trial.loading.phase2,
+              t.onboarding.trial.loading.phase3,
+            ]}
+            nextLabel={t.onboarding.trial.next}
+            onDone={() => {
+              saveTrialProgress({ trialStep: "fiche" });
+              setStep("trialFiche");
+            }}
+          />
         )}
 
         {step === "trialFiche" && selectedTrialCourse && (
           <TrialFicheScreen
             course={selectedTrialCourse}
             labelText={t.onboarding.trial.ficheExempleLabel}
-            titleText={t.onboarding.trial.title}
+            titleText={t.onboarding.trial.fiche.title}
             aRetenirLabel={t.fiches.aRetenir}
             highlightLabels={t.fiches.highlightLegend}
             nextLabel={t.onboarding.trial.next}
@@ -1266,8 +1087,7 @@ export function OnboardingWizard({
             <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">
               {t.onboarding.trial.ficheExempleLabel}
             </p>
-            <h1 className="mt-1 font-heading text-2xl font-semibold">{t.onboarding.trial.title}</h1>
-            <p className="mt-2 text-sm text-text-muted">{t.onboarding.trial.examen.subtitle}</p>
+            <h1 className="mt-1 font-heading text-2xl font-semibold">{t.onboarding.trial.examen.title}</h1>
             <div className="mt-6">
               <CalendarPicker value={trialExamenDate} onChange={setTrialExamenDate} />
             </div>
@@ -1305,95 +1125,34 @@ export function OnboardingWizard({
             course={selectedTrialCourse}
             examenDate={trialExamenDate}
             labelText={t.onboarding.trial.ficheExempleLabel}
-            titleText={t.onboarding.trial.title}
+            titleText={t.onboarding.trial.planning.title}
             nextLabel={t.onboarding.trial.next}
             onNext={handleTrialPlanningNext}
           />
         )}
 
         {step === "trialQuiz" && selectedTrialCourse && (
-          <div className={TRIAL_CONTENT_BOTTOM_PADDING}>
-            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">
-              {t.onboarding.trial.ficheExempleLabel}
-            </p>
-            <h1 className="mt-1 mb-6 font-heading text-2xl font-semibold">{t.onboarding.trial.title}</h1>
-            {[0, 1].map((qIndex) => {
-              if (qIndex > trialQuizIndex && !trialQuizConfirmed[0]) return null;
-              const question = selectedTrialCourse.quiz[qIndex];
-              const confirmed = trialQuizConfirmed[qIndex];
-              const selected = qIndex === trialQuizIndex ? trialQuizSelected : trialQuizAnswers[qIndex];
-              const isCorrect = selected === question.reponseIndex;
-              return (
-                <Card key={qIndex} className="mb-4">
-                  <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-text-muted">
-                    {t.quiz.questionProgress(qIndex + 1, 2)}
-                  </p>
-                  <h2 className="mb-5 font-heading text-xl font-semibold">{question.question}</h2>
-                  <div className="flex flex-col gap-2">
-                    {question.choix.map((choice, i) => {
-                      const isSelected = selected === i;
-                      const showState = confirmed && (i === question.reponseIndex || isSelected);
-                      return (
-                        <button
-                          key={i}
-                          type="button"
-                          disabled={confirmed}
-                          onClick={() => qIndex === trialQuizIndex && chooseTrialQuizAnswer(i)}
-                          className={`rounded-lg border px-4 py-3 text-left transition-colors ${
-                            showState
-                              ? i === question.reponseIndex
-                                ? "border-success bg-success/15"
-                                : "border-danger bg-danger/15"
-                              : isSelected
-                                ? "border-accent bg-accent/10"
-                                : "border-border bg-bg-elevated hover:border-accent"
-                          }`}
-                        >
-                          {choice}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {confirmed && (
-                    <div
-                      className={`mt-4 rounded-lg border p-4 text-sm ${
-                        isCorrect ? "border-success/50 bg-success/10" : "border-danger/50 bg-danger/10"
-                      }`}
-                    >
-                      <p className="mb-1 font-semibold">{isCorrect ? t.quiz.correctAnswer : t.quiz.wrongAnswer}</p>
-                      <p>{question.explication}</p>
-                    </div>
-                  )}
-                  {!confirmed && qIndex === trialQuizIndex && (
-                    <div className="mt-5 flex justify-end">
-                      <Button disabled={selected === null} onClick={confirmTrialQuizAnswer}>
-                        {t.quiz.confirmButton}
-                      </Button>
-                    </div>
-                  )}
-                </Card>
-              );
-            })}
-            {trialQuizConfirmed[0] && trialQuizConfirmed[1] && (
-              <p className="text-center font-heading text-lg font-semibold text-accent">
-                {t.onboarding.trial.quiz.score(
-                  [trialQuizAnswers[0], trialQuizAnswers[1]].filter(
-                    (a, i) => a === selectedTrialCourse.quiz[i].reponseIndex,
-                  ).length,
-                )}
-              </p>
-            )}
-            <TrialNextButton
-              onClick={handleTrialQuizNext}
-              disabled={!(trialQuizConfirmed[0] && trialQuizConfirmed[1])}
-              label={t.onboarding.trial.next}
-            />
-          </div>
+          <TrialQuizScreen
+            course={selectedTrialCourse}
+            labelText={t.onboarding.trial.ficheExempleLabel}
+            titleText={t.onboarding.trial.quiz.title}
+            nextLabel={t.onboarding.trial.next}
+            onFinished={handleTrialQuizNext}
+          />
         )}
 
         {step === "trialPaiement" && (
           <div>
-            <h1 className="font-heading text-2xl font-semibold">{t.onboarding.trial.paiement.title}</h1>
+            <h1 className="font-heading text-2xl font-semibold">
+              {moyenneAnswered
+                ? t.onboarding.trial.paiement.headline(
+                    formatGrade(moyenneActuelle, scale, locale),
+                    formatGrade(moyenneObjectif, scale, locale),
+                  )
+                : t.onboarding.trial.paiement.headlineNoMoyenne}
+            </h1>
+            <p className="mt-2 text-xs text-text-muted">{t.onboarding.trial.paiement.disclaimer}</p>
+            <h2 className="mt-6 font-heading text-xl font-semibold">{t.onboarding.trial.paiement.title}</h2>
             <p className="mt-2 text-sm text-text-muted">{t.onboarding.trial.paiement.subtitle}</p>
             <div className="mt-6">
               <PricingCards />
