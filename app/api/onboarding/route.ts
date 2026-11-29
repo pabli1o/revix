@@ -9,10 +9,25 @@ import {
   isValidBlocages,
   isValidMethodeRevision,
   isValidProchainExamen,
+  isValidFrequenceRevision,
+  isValidDifficulteRevision,
+  isValidMethodeActuelle,
+  isValidDelaiExamen,
+  isValidLieuRevision,
+  isValidTrialCourseId,
+  isValidTrialStep,
+  isValidTrialExamenDate,
   type BlocageOption,
   type MethodeRevisionOption,
   type OnboardingReponses,
   type ProchainExamenOption,
+  type FrequenceRevisionOption,
+  type DifficulteRevisionOption,
+  type MethodeActuelleOption,
+  type DelaiExamenOption,
+  type LieuRevisionOption,
+  type TrialCourseId,
+  type TrialStep,
 } from "@/lib/onboarding/qualification";
 
 interface OnboardingBody {
@@ -37,6 +52,19 @@ interface OnboardingBody {
   blocages?: BlocageOption[];
   methodeRevision?: MethodeRevisionOption;
   prochainExamen?: ProchainExamenOption;
+  /** The 5 extra personalization screens, right after signup (see
+   * wizard.tsx and lib/onboarding/qualification.ts) — same
+   * save-as-answered pattern as the 3 above. */
+  frequenceRevision?: FrequenceRevisionOption;
+  difficulteRevision?: DifficulteRevisionOption;
+  methodeActuelle?: MethodeActuelleOption;
+  delaiExamen?: DelaiExamenOption;
+  lieuRevision?: LieuRevisionOption;
+  /** The "Découvrir Reviix" trial's own resume progress (see wizard.tsx's
+   * trial steps) — a non-subscriber only. */
+  trialStep?: TrialStep;
+  trialCourseId?: TrialCourseId;
+  trialExamenDate?: string;
   /** Only true on the final "Terminer" (see wizard.tsx's handleFinish) —
    * every other call from the wizard saves one or two fields "au fil des
    * écrans" as each screen is answered (see handlePrenomContinue,
@@ -112,6 +140,30 @@ export async function POST(request: Request) {
   if (body.prochainExamen !== undefined && !isValidProchainExamen(body.prochainExamen)) {
     return NextResponse.json({ error: t.errors.common.missingOrInvalidFields }, { status: 400 });
   }
+  if (body.frequenceRevision !== undefined && !isValidFrequenceRevision(body.frequenceRevision)) {
+    return NextResponse.json({ error: t.errors.common.missingOrInvalidFields }, { status: 400 });
+  }
+  if (body.difficulteRevision !== undefined && !isValidDifficulteRevision(body.difficulteRevision)) {
+    return NextResponse.json({ error: t.errors.common.missingOrInvalidFields }, { status: 400 });
+  }
+  if (body.methodeActuelle !== undefined && !isValidMethodeActuelle(body.methodeActuelle)) {
+    return NextResponse.json({ error: t.errors.common.missingOrInvalidFields }, { status: 400 });
+  }
+  if (body.delaiExamen !== undefined && !isValidDelaiExamen(body.delaiExamen)) {
+    return NextResponse.json({ error: t.errors.common.missingOrInvalidFields }, { status: 400 });
+  }
+  if (body.lieuRevision !== undefined && !isValidLieuRevision(body.lieuRevision)) {
+    return NextResponse.json({ error: t.errors.common.missingOrInvalidFields }, { status: 400 });
+  }
+  if (body.trialStep !== undefined && !isValidTrialStep(body.trialStep)) {
+    return NextResponse.json({ error: t.errors.common.missingOrInvalidFields }, { status: 400 });
+  }
+  if (body.trialCourseId !== undefined && !isValidTrialCourseId(body.trialCourseId)) {
+    return NextResponse.json({ error: t.errors.common.missingOrInvalidFields }, { status: 400 });
+  }
+  if (body.trialExamenDate !== undefined && !isValidTrialExamenDate(body.trialExamenDate)) {
+    return NextResponse.json({ error: t.errors.common.missingOrInvalidFields }, { status: 400 });
+  }
 
   const fields: {
     prenom?: string;
@@ -152,10 +204,24 @@ export async function POST(request: Request) {
   if (body.moyenneGeneraleDepart !== undefined) fields.moyenne_generale_depart = body.moyenneGeneraleDepart;
   if (body.objectifMoyenne !== undefined) fields.objectif_moyenne = body.objectifMoyenne;
 
-  // Each of the 3 qualification screens saves on its own — merge rather
-  // than overwrite, or answering "méthode de révision" would wipe out
-  // the "blocages" screen's answer saved just before it.
-  if (body.blocages !== undefined || body.methodeRevision !== undefined || body.prochainExamen !== undefined) {
+  // Every one of these screens (the 3 original qualification screens, the
+  // 5 personalization screens, and the trial's own resume progress) saves
+  // on its own — merge rather than overwrite, or answering one would wipe
+  // out another already saved into the same jsonb column.
+  const reponsesFields: (keyof OnboardingReponses)[] = [
+    "blocages",
+    "methodeRevision",
+    "prochainExamen",
+    "frequenceRevision",
+    "difficulteRevision",
+    "methodeActuelle",
+    "delaiExamen",
+    "lieuRevision",
+    "trialStep",
+    "trialCourseId",
+    "trialExamenDate",
+  ];
+  if (reponsesFields.some((key) => body[key] !== undefined)) {
     const { data: current } = await supabase
       .from("profiles")
       .select("onboarding_reponses")
@@ -165,6 +231,14 @@ export async function POST(request: Request) {
     if (body.blocages !== undefined) merged.blocages = body.blocages;
     if (body.methodeRevision !== undefined) merged.methodeRevision = body.methodeRevision;
     if (body.prochainExamen !== undefined) merged.prochainExamen = body.prochainExamen;
+    if (body.frequenceRevision !== undefined) merged.frequenceRevision = body.frequenceRevision;
+    if (body.difficulteRevision !== undefined) merged.difficulteRevision = body.difficulteRevision;
+    if (body.methodeActuelle !== undefined) merged.methodeActuelle = body.methodeActuelle;
+    if (body.delaiExamen !== undefined) merged.delaiExamen = body.delaiExamen;
+    if (body.lieuRevision !== undefined) merged.lieuRevision = body.lieuRevision;
+    if (body.trialStep !== undefined) merged.trialStep = body.trialStep;
+    if (body.trialCourseId !== undefined) merged.trialCourseId = body.trialCourseId;
+    if (body.trialExamenDate !== undefined) merged.trialExamenDate = body.trialExamenDate;
     fields.onboarding_reponses = merged;
   }
 

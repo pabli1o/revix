@@ -3,7 +3,6 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SubscriptionStatus } from "@/lib/supabase/database.types";
 import { TIERS, hasFeatureAccess, type SubscriptionTier, type TierFeatures } from "./constants";
-import { logStep } from "@/lib/observability/timing";
 
 export interface SubscriptionInfo {
   status: SubscriptionStatus;
@@ -96,85 +95,27 @@ export async function recordAiUsageCost(userId: string, costUsd: number): Promis
   await admin.rpc("increment_ai_usage_cost", { p_user_id: userId, p_amount: costUsd });
 }
 
-export class FreeFicheTrialExhaustedError extends Error {
+export class SubscriptionRequiredError extends Error {
   constructor() {
-    // Generic wording, no "IA" — surfaced via the freeTrialExhausted flag
-    // on the fiche generation response, never rendered as-is (see
+    // Generic wording, no "IA" — surfaced via the subscriptionRequired
+    // flag on the fiche generation response, never rendered as-is (see
     // creation-flow.tsx for the actual user-facing message/CTA).
-    super("Fiche d'essai déjà utilisée.");
-    this.name = "FreeFicheTrialExhaustedError";
+    super("Abonnement requis pour générer une fiche.");
+    this.name = "SubscriptionRequiredError";
   }
 }
 
 /**
- * An account with no active subscription gets exactly one successful
- * fiche generation, ever — checked at the top of
- * app/api/fiches/generate/route.ts, before any Claude call. No-ops for an
- * active subscriber: they're governed by assertAiUsageBudgetAvailable
- * instead, unaffected by this cap.
- *
- * Deliberately checked per HTTP request to the generate route rather than
- * per "Générer la fiche" click: a single click can fan out into several
- * parallel requests (a dense PDF split into page-range chunks — see
- * creation-flow.tsx/pdf-split.ts), all starting before any of them has
- * had a chance to mark the trial used, so they all correctly pass this
- * check together — one click's result is "one fiche" even when it's
- * built from several chunks. A genuinely separate, later click sees the
- * flag already set by the first one's chunks and is correctly blocked.
+ * The free one-time fiche generation for a non-subscriber is gone — every
+ * account without an active subscription is blocked here, before any
+ * Claude call (see app/api/fiches/generate/route.ts). An account that
+ * generated its free fiche before this change keeps that fiche
+ * (profiles.free_fiche_generated is left untouched, read nowhere
+ * anymore) — this only ever blocks a *new* generation attempt, never
+ * deletes anything.
  */
-export async function assertFreeFicheTrialAvailable(userId: string): Promise<void> {
-  const admin = createAdminClient();
-  const { data, error } = await admin
-    .from("profiles")
-    .select("free_fiche_generated")
-    .eq("id", userId)
-    .maybeSingle();
-
-  if (error) {
-    // Logged loudly rather than silently ignored — the most likely real
-    // cause is migration 0014 (profiles.free_fiche_generated) not having
-    // been applied yet to this Supabase project (undefined_column, code
-    // 42703), which would otherwise look like "the free-trial cap just
-    // never does anything" with no clue why. Fails OPEN (treats as trial
-    // available) rather than blocking every non-subscriber from
-    // generating anything the moment this column is missing — that
-    // regression would be far worse than the cap silently not applying.
-    logStep(
-      `free-trial:${userId.slice(0, 8)}`,
-      `assertFreeFicheTrialAvailable: profiles query FAILED (code ${error.code ?? "?"}) — ${error.message}. Failing open (treating trial as available) — check that migration 0014 was applied.`,
-    );
-    return;
-  }
-
-  if (!data) {
-    // handle_new_user (migration 0001) creates this row at signup, so
-    // this should never actually happen — logged in case it ever does
-    // (a row deleted out of band, or a signup path that bypassed the
-    // trigger) rather than failing silently either way.
-    logStep(
-      `free-trial:${userId.slice(0, 8)}`,
-      "assertFreeFicheTrialAvailable: no profiles row found for this user — treating trial as available.",
-    );
-    return;
-  }
-
-  if (data.free_fiche_generated) {
-    throw new FreeFicheTrialExhaustedError();
-  }
-}
-
-/** Marks the free trial as used after a successful generation. A plain
- * update (not an atomic RPC like the usage-cost increment above) is
- * enough: it's a one-way false→true flip, so two concurrent chunk
- * requests from the same click both writing `true` is harmless — there's
- * nothing to lose by not serializing it. */
-export async function markFreeFicheGenerated(userId: string): Promise<void> {
-  const admin = createAdminClient();
-  const { error } = await admin.from("profiles").update({ free_fiche_generated: true }).eq("id", userId);
-  if (error) {
-    logStep(
-      `free-trial:${userId.slice(0, 8)}`,
-      `markFreeFicheGenerated: update FAILED (code ${error.code ?? "?"}) — ${error.message}`,
-    );
+export function assertActiveSubscriptionForGeneration(subscription: SubscriptionInfo): void {
+  if (!subscription.isActive) {
+    throw new SubscriptionRequiredError();
   }
 }

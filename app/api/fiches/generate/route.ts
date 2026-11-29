@@ -9,11 +9,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   AiUsageCapExceededError,
-  FreeFicheTrialExhaustedError,
-  assertFreeFicheTrialAvailable,
+  SubscriptionRequiredError,
+  assertActiveSubscriptionForGeneration,
   getSubscriptionInfo,
-  markFreeFicheGenerated,
-  type SubscriptionInfo,
 } from "@/lib/subscription/gate";
 import { elapsedMs, logStep, startTimer } from "@/lib/observability/timing";
 import { getDictionary } from "@/lib/i18n/server";
@@ -68,36 +66,30 @@ export async function POST(request: Request) {
   }
   logStep(requestTag, `authenticated as user ${user.id}`);
 
-  // An account with no active subscription gets exactly one successful
-  // generation ever (see gate.ts's doc comment for why this is checked
-  // per-request rather than per-click — it's what lets a source that
-  // naturally splits into several chunk requests still fully succeed on
-  // that one allowed attempt). An active subscriber skips this entirely
-  // and keeps today's unlimited-within-budget behavior, unchanged.
+  // The free one-time generation for a non-subscriber is gone (see
+  // lib/subscription/gate.ts) — every account without an active
+  // subscription is blocked here, before any Claude call. An active
+  // subscriber skips this entirely and keeps today's
+  // unlimited-within-budget behavior, unchanged.
   //
   // Wrapped in its own try/catch (rather than relying on the main one
   // further down) so that even a genuinely unexpected failure here —
-  // not just the two cases this code explicitly handles — still returns
+  // not just the one case this code explicitly handles — still returns
   // a clean, readable JSON error instead of an unhandled exception
   // producing a generic non-JSON 500 the client can only describe as
   // "Réponse invalide du serveur".
-  let subscription: SubscriptionInfo;
   try {
-    subscription = await getSubscriptionInfo(user.id);
+    const subscription = await getSubscriptionInfo(user.id);
     logStep(requestTag, `subscription status=${subscription.status} tier=${subscription.tier ?? "none"}`);
-
-    if (!subscription.isActive) {
-      await assertFreeFicheTrialAvailable(user.id);
-      logStep(requestTag, "free trial available — proceeding");
-    }
+    assertActiveSubscriptionForGeneration(subscription);
   } catch (err) {
-    if (err instanceof FreeFicheTrialExhaustedError) {
-      logStep(requestTag, "request REJECTED — free trial already used");
-      const response: GenerateFichesResponse = { error: err.message, freeTrialExhausted: true };
+    if (err instanceof SubscriptionRequiredError) {
+      logStep(requestTag, "request REJECTED — no active subscription");
+      const response: GenerateFichesResponse = { error: err.message, subscriptionRequired: true };
       return NextResponse.json(response, { status: 402 });
     }
     const message = err instanceof Error ? err.message : String(err);
-    logStep(requestTag, `request FAILED (subscription/free-trial check) — ${message}`);
+    logStep(requestTag, `request FAILED (subscription check) — ${message}`);
     return NextResponse.json({ error: t.errors.subscription.checkFailed(message) }, { status: 500 });
   }
 
@@ -167,9 +159,6 @@ export async function POST(request: Request) {
       const proposals = await generateFichesWithSplitRetry(user.id, content);
 
       logStep(requestTag, `request done — total ${elapsedMs(requestStarted)}ms`);
-      if (!subscription.isActive) {
-        markFreeFicheGenerated(user.id).catch(() => {});
-      }
       const response: GenerateFichesResponse = { proposals };
       return NextResponse.json(response);
     } catch (err) {

@@ -12,38 +12,53 @@ const ITEM_COUNT = 3;
  * final item doesn't get cut off the instant it fades in. */
 const HOLD_AFTER_LAST_ITEM_MS = 700;
 
+/** The default total runtime (spinner + 3 reveals + hold), used as the
+ * baseline every phase's share is scaled from when a caller asks for a
+ * different `totalDurationMs` — see AnalyzingScreen below. */
+const DEFAULT_TOTAL_MS = SPINNER_PHASE_MS + ITEM_COUNT * ITEM_REVEAL_DELAY_MS + HOLD_AFTER_LAST_ITEM_MS;
+
 /**
  * The shared "analysis" animation for every "Objectif de note" goal
  * calculation (the exam wizard, the onboarding flow's general estimate,
- * and the landing page's live demo): a spinner alone, then the 3 real
- * inputs the calculation used appearing one by one with a checkmark
- * (never invented filler steps — `items` must be exactly the 3 real
- * ones), then `onDone` fires once so the caller can show the result.
- * Purely presentational/timing — the real computation already happened
- * synchronously before this mounts.
+ * the landing page's live demo, and the onboarding trial's fiche-creation
+ * screen): a spinner alone, then the 3 real inputs the calculation used
+ * appearing one by one with a checkmark (never invented filler steps —
+ * `items` must be exactly the 3 real ones), then `onDone` fires once so
+ * the caller can show the result. Purely presentational/timing — the
+ * real computation already happened synchronously before this mounts.
  */
 export function AnalyzingScreen({
   spinnerLabel,
   items,
   onDone,
+  totalDurationMs,
 }: {
   /** Shown only during the spinner phase — e.g. "Analyse en cours…". */
   spinnerLabel: string;
   /** Exactly the 3 real inputs the calculation used, in order. */
   items: [string, string, string];
   onDone: () => void;
+  /** Overrides the default ~7.2s total runtime, keeping every phase's
+   * relative share (e.g. the onboarding trial's exact 15s). Omit for the
+   * default timing every other caller uses. */
+  totalDurationMs?: number;
 }) {
   const [phase, setPhase] = useState<"spinner" | "items">("spinner");
   const [visibleCount, setVisibleCount] = useState(0);
 
   useEffect(() => {
+    const scale = (totalDurationMs ?? DEFAULT_TOTAL_MS) / DEFAULT_TOTAL_MS;
+    const spinnerPhaseMs = SPINNER_PHASE_MS * scale;
+    const itemRevealDelayMs = ITEM_REVEAL_DELAY_MS * scale;
+    const holdAfterLastItemMs = HOLD_AFTER_LAST_ITEM_MS * scale;
+
     const timers: number[] = [];
-    timers.push(window.setTimeout(() => setPhase("items"), SPINNER_PHASE_MS));
+    timers.push(window.setTimeout(() => setPhase("items"), spinnerPhaseMs));
     for (let i = 1; i <= ITEM_COUNT; i++) {
-      timers.push(window.setTimeout(() => setVisibleCount(i), SPINNER_PHASE_MS + i * ITEM_REVEAL_DELAY_MS));
+      timers.push(window.setTimeout(() => setVisibleCount(i), spinnerPhaseMs + i * itemRevealDelayMs));
     }
     timers.push(
-      window.setTimeout(onDone, SPINNER_PHASE_MS + ITEM_COUNT * ITEM_REVEAL_DELAY_MS + HOLD_AFTER_LAST_ITEM_MS),
+      window.setTimeout(onDone, spinnerPhaseMs + ITEM_COUNT * itemRevealDelayMs + holdAfterLastItemMs),
     );
     return () => timers.forEach(clearTimeout);
     // Deliberately mount-once: a fresh AnalyzingScreen instance is

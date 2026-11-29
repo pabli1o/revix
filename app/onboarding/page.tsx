@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { OnboardingWizard, type Step } from "@/components/onboarding/wizard";
+import { getSubscriptionInfo } from "@/lib/subscription/gate";
 import type { OnboardingReponses } from "@/lib/onboarding/qualification";
 
 export default async function OnboardingPage() {
@@ -20,19 +21,34 @@ export default async function OnboardingPage() {
     return <OnboardingWizard mode="anonymous" />;
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select(
-      "onboarding_completed, prenom, classe_cycle, classe_niveau, moyenne_generale_depart, objectif_moyenne, onboarding_reponses",
-    )
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (profile?.onboarding_completed) {
-    redirect("/fiches");
-  }
+  const [{ data: profile }, subscription] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select(
+        "onboarding_completed, prenom, classe_cycle, classe_niveau, moyenne_generale_depart, objectif_moyenne, onboarding_reponses",
+      )
+      .eq("id", user.id)
+      .maybeSingle(),
+    getSubscriptionInfo(user.id),
+  ]);
 
   const reponses: OnboardingReponses = (profile?.onboarding_reponses as OnboardingReponses | null) ?? {};
+
+  // onboarding_completed flips true once the qualification/moyenne part
+  // is done (see components/onboarding/wizard.tsx's handleFinish) — for a
+  // subscriber that's the whole story, straight to /fiches. A
+  // non-subscriber instead continues into the "Découvrir Reviix" trial
+  // right there in the same wizard (no free real generation anymore —
+  // see lib/subscription/gate.ts), so onboarding_completed alone isn't
+  // enough to redirect away: only once the trial itself is also done
+  // (reponses.trialStep === "done", set when "Continuer sans abonnement"
+  // is clicked) or the account is now subscribed (picked a plan from the
+  // trial's own payment screen) does this become the normal "nothing
+  // left to do here" case.
+  const trialFinished = subscription.isActive || !reponses.trialStep || reponses.trialStep === "done";
+  if (profile?.onboarding_completed && trialFinished) {
+    redirect("/fiches");
+  }
 
   // Signup now happens right after the prénom step (see
   // components/onboarding/wizard.tsx's handlePrenomContinue), and the
@@ -42,8 +58,11 @@ export default async function OnboardingPage() {
   //  - classe_cycle still null: signup happened without ever doing
   //    onboarding at all (e.g. a direct visit to /signup) — start from
   //    the very first question.
-  //  - classe_cycle set, moyenne_generale_depart still null: the normal
-  //    case right after signup — resume at "moyenneActuelle".
+  //  - classe_cycle set, one of the 5 personalization screens not yet
+  //    answered: resume at the first missing one — each saves its own
+  //    jsonb key as it's answered (see wizard.tsx), a precise signal.
+  //  - all 5 answered, moyenne_generale_depart still null: the normal
+  //    case right after them — resume at "moyenneActuelle".
   //  - moyenne_generale_depart set, no "blocages" answer yet: resume at
   //    "moyenneObjectif". Not a precise checkpoint — objectif_moyenne is
   //    NOT NULL DEFAULT 10 (migration 0016), so it can never distinguish
@@ -57,20 +76,38 @@ export default async function OnboardingPage() {
   //    last rung, whether its own answer is missing or (a reload right
   //    after answering it, before the client-only analyzing/result
   //    screens finish) already present.
-  const initialStep: Step = !profile?.classe_cycle
-    ? "classe"
-    : profile?.moyenne_generale_depart == null
-      ? "moyenneActuelle"
-      : !reponses.blocages
-        ? "moyenneObjectif"
-        : !reponses.methodeRevision
-          ? "methodeRevision"
-          : "prochainExamen";
+  //  - onboarding_completed already true but the trial isn't finished
+  //    (see trialFinished above): resume directly inside the trial, at
+  //    reponses.trialStep — never re-asking the qualification/moyenne
+  //    questions it already answered to get there.
+  const initialStep: Step =
+    profile?.onboarding_completed && !trialFinished
+      ? (reponses.trialStep as Step)
+      : !profile?.classe_cycle
+        ? "classe"
+        : !reponses.frequenceRevision
+          ? "frequenceRevision"
+          : !reponses.difficulteRevision
+            ? "difficulteRevision"
+            : !reponses.methodeActuelle
+              ? "methodeActuelle"
+              : !reponses.delaiExamen
+                ? "delaiExamen"
+                : !reponses.lieuRevision
+                  ? "lieuRevision"
+                  : profile?.moyenne_generale_depart == null
+                    ? "moyenneActuelle"
+                    : !reponses.blocages
+                      ? "moyenneObjectif"
+                      : !reponses.methodeRevision
+                        ? "methodeRevision"
+                        : "prochainExamen";
 
   return (
     <OnboardingWizard
       mode="authenticated"
       initialStep={initialStep}
+      isSubscribed={subscription.isActive}
       prefill={{
         prenom: profile?.prenom,
         classeCycle: profile?.classe_cycle,
@@ -80,6 +117,13 @@ export default async function OnboardingPage() {
         blocages: reponses.blocages,
         methodeRevision: reponses.methodeRevision,
         prochainExamen: reponses.prochainExamen,
+        frequenceRevision: reponses.frequenceRevision,
+        difficulteRevision: reponses.difficulteRevision,
+        methodeActuelle: reponses.methodeActuelle,
+        delaiExamen: reponses.delaiExamen,
+        lieuRevision: reponses.lieuRevision,
+        trialCourseId: reponses.trialCourseId,
+        trialExamenDate: reponses.trialExamenDate,
       }}
     />
   );

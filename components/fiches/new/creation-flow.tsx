@@ -38,15 +38,15 @@ type Step = "sources" | "generating" | "validation" | "preparing";
 const CREATION_FLOW_TOTAL_STEPS = 4;
 
 /** Thrown by submitChunk so a failed chunk's reason (including whether it
- * was an AI usage cap, or the one-time free trial already used) survives
+ * was an AI usage cap, or no active subscription) survives
  * Promise.allSettled as a rejection. */
 class ChunkGenerationError extends Error {
   aiUsageCapExceeded?: boolean;
-  freeTrialExhausted?: boolean;
-  constructor(message: string, aiUsageCapExceeded?: boolean, freeTrialExhausted?: boolean) {
+  subscriptionRequired?: boolean;
+  constructor(message: string, aiUsageCapExceeded?: boolean, subscriptionRequired?: boolean) {
     super(message);
     this.aiUsageCapExceeded = aiUsageCapExceeded;
-    this.freeTrialExhausted = freeTrialExhausted;
+    this.subscriptionRequired = subscriptionRequired;
   }
 }
 
@@ -119,7 +119,7 @@ export function CreationFlow({
   isSubscribed,
   isAuthenticated = true,
   resumeFromDraft = false,
-  initialFreeTrialExhausted = false,
+  initialSubscriptionRequired = false,
 }: {
   isSubscribed: boolean;
   /** False only for an anonymous visitor (the Fiches tab is reachable
@@ -139,10 +139,10 @@ export function CreationFlow({
    * spent before they've even seen what they're about to generate). */
   resumeFromDraft?: boolean;
   /** Known upfront from the server for an authenticated non-subscriber
-   * (see app/(app)/fiches/new/page.tsx) — lets the "fiche d'essai déjà
-   * utilisée" message show immediately instead of only after a pointless
-   * round trip that the server would reject anyway. */
-  initialFreeTrialExhausted?: boolean;
+   * (see app/(app)/fiches/new/page.tsx) — lets the "abonne-toi pour
+   * générer une fiche" message show immediately instead of only after a
+   * pointless round trip that the server would reject anyway. */
+  initialSubscriptionRequired?: boolean;
 }) {
   const router = useRouter();
   const { t } = useLocale();
@@ -154,7 +154,7 @@ export function CreationFlow({
   const [subscribing, setSubscribing] = useState(false);
   const [pricingOpen, setPricingOpen] = useState(false);
   const [pricingDraftId, setPricingDraftId] = useState<string | null>(null);
-  const [freeTrialExhausted, setFreeTrialExhausted] = useState(initialFreeTrialExhausted);
+  const [subscriptionRequired, setSubscriptionRequired] = useState(initialSubscriptionRequired);
   const [generationProgress, setGenerationProgress] = useState<{ done: number; total: number } | null>(
     null,
   );
@@ -283,7 +283,7 @@ export function CreationFlow({
       proposals?: FicheProposal[];
       error?: string;
       aiUsageCapExceeded?: boolean;
-      freeTrialExhausted?: boolean;
+      subscriptionRequired?: boolean;
     }>(
       "/api/fiches/generate",
       {
@@ -297,7 +297,7 @@ export function CreationFlow({
       throw new ChunkGenerationError(
         data?.error ?? t.fiches.generationFailed,
         data?.aiUsageCapExceeded,
-        data?.freeTrialExhausted,
+        data?.subscriptionRequired,
       );
     }
     return data.proposals;
@@ -319,7 +319,7 @@ export function CreationFlow({
    */
   async function handleGenerate(sourcesToUse: PendingSource[]) {
     setError(null);
-    setFreeTrialExhausted(false);
+    setSubscriptionRequired(false);
 
     const { resolved: resolvedSources, failures } = await resolvePendingUploads(sourcesToUse);
     if (failures.length > 0) {
@@ -407,8 +407,8 @@ export function CreationFlow({
           router.push("/limite");
           return;
         }
-        if (reason instanceof ChunkGenerationError && reason.freeTrialExhausted) {
-          setFreeTrialExhausted(true);
+        if (reason instanceof ChunkGenerationError && reason.subscriptionRequired) {
+          setSubscriptionRequired(true);
           setStep("sources");
           return;
         }
@@ -619,12 +619,12 @@ export function CreationFlow({
       )}
 
       {step === "sources" && (
-        freeTrialExhausted ? (
+        subscriptionRequired ? (
           <Card className="flex flex-col items-center gap-4 p-8 text-center">
             <IconLock className="size-10 text-accent" />
             <div>
-              <p className="font-heading text-lg font-semibold">{t.fiches.freeTrialUsedTitle}</p>
-              <p className="mt-1 text-text-muted">{t.fiches.freeTrialUsedBody}</p>
+              <p className="font-heading text-lg font-semibold">{t.fiches.subscriptionRequiredTitle}</p>
+              <p className="mt-1 text-text-muted">{t.fiches.subscriptionRequiredBody}</p>
             </div>
             <Button size="lg" onClick={() => setPricingOpen(true)}>
               {t.fiches.seeSubscriptions}

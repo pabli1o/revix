@@ -43,9 +43,9 @@ export interface GenerateFichesResponse {
    * top-up instead of treating it as a generic error. */
   aiUsageCapExceeded?: boolean;
   /** Set (with a 402 status) when an account with no active subscription
-   * has already used its one free fiche generation — see
-   * lib/subscription/gate.ts's assertFreeFicheTrialAvailable. */
-  freeTrialExhausted?: boolean;
+   * tries to generate a fiche — the one-time free generation is gone,
+   * see lib/subscription/gate.ts's assertActiveSubscriptionForGeneration. */
+  subscriptionRequired?: boolean;
 }
 
 /** One fiche the user has validated and is ready to save, with its

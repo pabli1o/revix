@@ -67,8 +67,8 @@ export const fiches = {
   // components/fiches/new/creation-flow.tsx
   newFicheLabel: "Nouvelle fiche",
   proposedCount: (n: number) => `${n} fiche${n > 1 ? "s" : ""} proposée${n > 1 ? "s" : ""}`,
-  freeTrialUsedTitle: "Tu as déjà généré ta fiche d'essai.",
-  freeTrialUsedBody: "Abonne-toi pour continuer à créer des fiches.",
+  subscriptionRequiredTitle: "La création de fiches est réservée aux abonnés.",
+  subscriptionRequiredBody: "Abonne-toi pour créer de vraies fiches à partir de tes cours.",
   seeSubscriptions: "Voir les abonnements",
   generateFiche: "Générer la fiche",
   generatingTitle: "Tes fiches prennent forme…",

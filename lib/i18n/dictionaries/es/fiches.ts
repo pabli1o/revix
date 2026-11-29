@@ -53,8 +53,8 @@ export const fiches: FichesDict = {
 
   newFicheLabel: "Nueva ficha",
   proposedCount: (n: number) => `${n} ficha${n > 1 ? "s" : ""} propuesta${n > 1 ? "s" : ""}`,
-  freeTrialUsedTitle: "Ya has generado tu ficha de prueba gratuita.",
-  freeTrialUsedBody: "Suscríbete para seguir creando fichas.",
+  subscriptionRequiredTitle: "Crear fichas está reservado a los suscriptores.",
+  subscriptionRequiredBody: "Suscríbete para crear fichas reales a partir de tus cursos.",
   seeSubscriptions: "Ver los planes",
   generateFiche: "Generar la ficha",
   generatingTitle: "Tus fichas están tomando forma…",

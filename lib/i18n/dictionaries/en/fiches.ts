@@ -53,8 +53,8 @@ export const fiches: FichesDict = {
 
   newFicheLabel: "New note",
   proposedCount: (n: number) => `${n} note${n > 1 ? "s" : ""} proposed`,
-  freeTrialUsedTitle: "You've already generated your free trial note.",
-  freeTrialUsedBody: "Subscribe to keep creating notes.",
+  subscriptionRequiredTitle: "Creating notes is reserved for subscribers.",
+  subscriptionRequiredBody: "Subscribe to create real notes from your courses.",
   seeSubscriptions: "See subscription plans",
   generateFiche: "Generate the note",
   generatingTitle: "Your notes are taking shape…",

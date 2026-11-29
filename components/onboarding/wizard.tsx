@@ -9,27 +9,49 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import { useCountUp } from "@/components/ui/use-count-up";
 import { AnalyzingScreen } from "@/components/ui/analyzing-screen";
 import { Confetti } from "@/components/ui/confetti";
+import { Card } from "@/components/ui/card";
 import { GradeSlider } from "@/components/examen/grade-slider";
+import { CalendarPicker } from "@/components/planning/calendar-picker";
 import { consumeResumeFicheCreation } from "@/components/fiches/new/resume-flag";
 import { clearDraftSources } from "@/components/fiches/new/local-draft";
 import { saveLocalOnboarding, loadLocalOnboarding, clearLocalOnboarding } from "./local-onboarding";
+import { TrialNextButton, TRIAL_CONTENT_BOTTOM_PADDING } from "./trial-next-button";
+import { TrialFicheScreen } from "./trial-fiche-screen";
+import { TrialPlanningScreen } from "./trial-planning-screen";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { resolveGradeScale, formatGrade } from "@/lib/i18n/grade-scale";
 import type { ClasseCycle } from "@/lib/supabase/database.types";
 import {
   computeGeneralStudyPlan,
+  computeStudyPlan,
+  daysUntil,
   clampGrade,
   roundToGradeStep,
   type GeneralGoalCalcResult,
 } from "@/lib/examen/goal-calc";
+import { PricingCards } from "@/components/abonnement/pricing-cards";
+import { DEMO_COURSES } from "@/lib/onboarding/demo-course";
 import {
   BLOCAGE_OPTIONS,
   METHODE_REVISION_OPTIONS,
   PROCHAIN_EXAMEN_OPTIONS,
+  FREQUENCE_REVISION_OPTIONS,
+  DIFFICULTE_REVISION_OPTIONS,
+  METHODE_ACTUELLE_OPTIONS,
+  DELAI_EXAMEN_OPTIONS,
+  LIEU_REVISION_OPTIONS,
+  TRIAL_COURSE_IDS,
   type BlocageOption,
   type MethodeRevisionOption,
   type ProchainExamenOption,
+  type FrequenceRevisionOption,
+  type DifficulteRevisionOption,
+  type MethodeActuelleOption,
+  type DelaiExamenOption,
+  type LieuRevisionOption,
+  type TrialCourseId,
+  type TrialStep,
 } from "@/lib/onboarding/qualification";
 
 const CYCLE_VALUES: ClasseCycle[] = ["college", "lycee", "superieur"];
@@ -63,21 +85,42 @@ function roundToNearestMinutesOption(minutes: number): number {
   );
 }
 
+/** Exactly 15s, per the brief — AnalyzingScreen's `totalDurationMs`
+ * scales its default ~7.2s timing proportionally to hit this exactly. */
+const TRIAL_ANALYZING_DURATION_MS = 15_000;
+
 export type Step =
   | "classe"
   | "niveau"
   | "prenom"
+  | "frequenceRevision"
+  | "difficulteRevision"
+  | "methodeActuelle"
+  | "delaiExamen"
+  | "lieuRevision"
   | "moyenneActuelle"
   | "moyenneObjectif"
   | "blocages"
   | "methodeRevision"
   | "prochainExamen"
   | "analyzing"
-  | "result";
+  | "result"
+  | "trialCourse"
+  | "trialAnalyzing"
+  | "trialFiche"
+  | "trialExamen"
+  | "trialPlanning"
+  | "trialQuiz"
+  | "trialPaiement";
 const STEP_ORDER: Step[] = [
   "classe",
   "niveau",
   "prenom",
+  "frequenceRevision",
+  "difficulteRevision",
+  "methodeActuelle",
+  "delaiExamen",
+  "lieuRevision",
   "moyenneActuelle",
   "moyenneObjectif",
   "blocages",
@@ -100,18 +143,33 @@ export interface OnboardingPrefill {
   blocages?: BlocageOption[] | null;
   methodeRevision?: MethodeRevisionOption | null;
   prochainExamen?: ProchainExamenOption | null;
+  frequenceRevision?: FrequenceRevisionOption | null;
+  difficulteRevision?: DifficulteRevisionOption | null;
+  methodeActuelle?: MethodeActuelleOption | null;
+  delaiExamen?: DelaiExamenOption | null;
+  lieuRevision?: LieuRevisionOption | null;
+  trialCourseId?: TrialCourseId | null;
+  trialExamenDate?: string | null;
 }
 
 export function OnboardingWizard({
   mode,
   initialStep,
   prefill,
+  isSubscribed = false,
 }: {
   mode: "anonymous" | "authenticated";
   /** Authenticated resume only — which of the 3 checkpoints the profile
    * has already reached (see app/onboarding/page.tsx's bucket logic). */
   initialStep?: Step;
   prefill?: OnboardingPrefill;
+  /** Whether this account already has an active subscription — decides
+   * what the result screen's final button does (see handleFinish): a
+   * subscriber goes straight to /fiches/new as before, a non-subscriber
+   * instead continues into the "Découvrir Reviix" trial (the free real
+   * generation it used to lead to is gone — see lib/subscription/gate.ts).
+   * Always false for mode="anonymous" (no account yet to be subscribed). */
+  isSubscribed?: boolean;
 }) {
   const router = useRouter();
   const { t, locale } = useLocale();
@@ -140,6 +198,29 @@ export function OnboardingWizard({
   );
   const [calcResult, setCalcResult] = useState<GeneralGoalCalcResult | null>(null);
   const [analysisRun, setAnalysisRun] = useState(0);
+
+  // The 5 extra personalization screens (see lib/onboarding/qualification.ts) —
+  // asked right after signup, before "moyenne actuelle".
+  const [frequenceRevision, setFrequenceRevision] = useState<FrequenceRevisionOption | null>(
+    prefill?.frequenceRevision ?? null,
+  );
+  const [difficulteRevision, setDifficulteRevision] = useState<DifficulteRevisionOption | null>(
+    prefill?.difficulteRevision ?? null,
+  );
+  const [methodeActuelle, setMethodeActuelle] = useState<MethodeActuelleOption | null>(
+    prefill?.methodeActuelle ?? null,
+  );
+  const [delaiExamen, setDelaiExamen] = useState<DelaiExamenOption | null>(prefill?.delaiExamen ?? null);
+  const [lieuRevision, setLieuRevision] = useState<LieuRevisionOption | null>(prefill?.lieuRevision ?? null);
+
+  // The "Découvrir Reviix" trial (non-subscribers only — see handleFinish).
+  const [trialCourseId, setTrialCourseId] = useState<TrialCourseId | null>(prefill?.trialCourseId ?? null);
+  const [trialAnalysisRun, setTrialAnalysisRun] = useState(0);
+  const [trialExamenDate, setTrialExamenDate] = useState<string | null>(prefill?.trialExamenDate ?? null);
+  const [trialQuizIndex, setTrialQuizIndex] = useState(0);
+  const [trialQuizSelected, setTrialQuizSelected] = useState<number | null>(null);
+  const [trialQuizConfirmed, setTrialQuizConfirmed] = useState<[boolean, boolean]>([false, false]);
+  const [trialQuizAnswers, setTrialQuizAnswers] = useState<[number | null, number | null]>([null, null]);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -217,13 +298,105 @@ export function OnboardingWizard({
       setError(data?.error ?? t.onboarding.genericError);
       return;
     }
-    setStep("moyenneActuelle");
+    setStep("frequenceRevision");
   }
 
   /** Authenticated-only from here on (anonymous mode never reaches past
    * prénom — see handlePrenomContinue above) — each remaining screen
    * saves straight to the profile as it's answered, "au fil des écrans",
-   * rather than waiting for the final "Terminer". */
+   * rather than waiting for the final "Terminer". The 5 handlers below
+   * (frequenceRevision → lieuRevision) are the new personalization
+   * screens, inserted right after signup and before "moyenne actuelle". */
+  async function handleFrequenceRevisionChoose(value: FrequenceRevisionOption) {
+    setFrequenceRevision(value);
+    setError(null);
+    setSubmitting(true);
+    const res = await fetch("/api/onboarding", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ frequenceRevision: value }),
+    });
+    setSubmitting(false);
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      setError(data?.error ?? t.onboarding.genericError);
+      return;
+    }
+    setStep("difficulteRevision");
+  }
+
+  async function handleDifficulteRevisionChoose(value: DifficulteRevisionOption) {
+    setDifficulteRevision(value);
+    setError(null);
+    setSubmitting(true);
+    const res = await fetch("/api/onboarding", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ difficulteRevision: value }),
+    });
+    setSubmitting(false);
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      setError(data?.error ?? t.onboarding.genericError);
+      return;
+    }
+    setStep("methodeActuelle");
+  }
+
+  async function handleMethodeActuelleChoose(value: MethodeActuelleOption) {
+    setMethodeActuelle(value);
+    setError(null);
+    setSubmitting(true);
+    const res = await fetch("/api/onboarding", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ methodeActuelle: value }),
+    });
+    setSubmitting(false);
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      setError(data?.error ?? t.onboarding.genericError);
+      return;
+    }
+    setStep("delaiExamen");
+  }
+
+  async function handleDelaiExamenChoose(value: DelaiExamenOption) {
+    setDelaiExamen(value);
+    setError(null);
+    setSubmitting(true);
+    const res = await fetch("/api/onboarding", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ delaiExamen: value }),
+    });
+    setSubmitting(false);
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      setError(data?.error ?? t.onboarding.genericError);
+      return;
+    }
+    setStep("lieuRevision");
+  }
+
+  async function handleLieuRevisionChoose(value: LieuRevisionOption) {
+    setLieuRevision(value);
+    setError(null);
+    setSubmitting(true);
+    const res = await fetch("/api/onboarding", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lieuRevision: value }),
+    });
+    setSubmitting(false);
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      setError(data?.error ?? t.onboarding.genericError);
+      return;
+    }
+    setStep("moyenneActuelle");
+  }
+
   async function handleMoyenneActuelleContinue() {
     setMoyenneObjectif(roundToGradeStep(clampGrade(moyenneActuelle + DEFAULT_GOAL_OFFSET)));
     setError(null);
@@ -389,6 +562,14 @@ export function OnboardingWizard({
         methodeRevision,
         prochainExamen,
         complete: true,
+        // A non-subscriber never gets the free real generation this used
+        // to lead to (see lib/subscription/gate.ts) — instead they try
+        // the real screens on a fiche written in advance (see the
+        // "trial*" steps below). Recorded so a reload mid-trial resumes
+        // at the same screen (app/onboarding/page.tsx) instead of this
+        // "Terminer" POST's own onboarding_completed=true sending them
+        // straight to /fiches.
+        ...(isSubscribed ? {} : { trialStep: "course" as const }),
       }),
     });
 
@@ -396,6 +577,12 @@ export function OnboardingWizard({
       const data = (await res.json().catch(() => null)) as { error?: string } | null;
       setError(data?.error ?? t.onboarding.genericError);
       setSubmitting(false);
+      return;
+    }
+
+    if (!isSubscribed) {
+      setSubmitting(false);
+      setStep("trialCourse");
       return;
     }
 
@@ -407,6 +594,76 @@ export function OnboardingWizard({
     const resume = consumeResumeFicheCreation();
     router.replace(resume ? "/fiches/new?resume=1" : "/fiches/new");
     router.refresh();
+  }
+
+  /** Called once per demo-trial step reached (see the "trial*" steps
+   * below) to persist resume progress — fire-and-forget, same spirit as
+   * adoptSuggestedObjectif above: losing one of these writes in a
+   * network blip just means a reload lands one trial screen earlier than
+   * where the student actually was, never a broken state. */
+  function saveTrialProgress(patch: { trialStep?: TrialStep; trialCourseId?: TrialCourseId; trialExamenDate?: string }) {
+    fetch("/api/onboarding", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    }).catch(() => {});
+  }
+
+  const selectedTrialCourse = trialCourseId ? DEMO_COURSES[trialCourseId] : null;
+
+  function handleTrialCourseNext() {
+    if (!trialCourseId) return;
+    saveTrialProgress({ trialStep: "analyzing", trialCourseId });
+    setTrialAnalysisRun((n) => n + 1);
+    setStep("trialAnalyzing");
+  }
+
+  function handleTrialFicheNext() {
+    saveTrialProgress({ trialStep: "examen" });
+    setStep("trialExamen");
+  }
+
+  function handleTrialExamenNext() {
+    if (!trialExamenDate) return;
+    saveTrialProgress({ trialStep: "planning", trialExamenDate });
+    setStep("trialPlanning");
+  }
+
+  function handleTrialPlanningNext() {
+    saveTrialProgress({ trialStep: "quiz" });
+    setStep("trialQuiz");
+  }
+
+  function handleTrialQuizNext() {
+    saveTrialProgress({ trialStep: "paiement" });
+    setStep("trialPaiement");
+  }
+
+  function chooseTrialQuizAnswer(choiceIndex: number) {
+    setTrialQuizSelected(choiceIndex);
+  }
+
+  function confirmTrialQuizAnswer() {
+    if (trialQuizSelected === null) return;
+    setTrialQuizConfirmed((prev) => {
+      const next = [...prev] as [boolean, boolean];
+      next[trialQuizIndex] = true;
+      return next;
+    });
+    setTrialQuizAnswers((prev) => {
+      const next = [...prev] as [number | null, number | null];
+      next[trialQuizIndex] = trialQuizSelected;
+      return next;
+    });
+    if (trialQuizIndex === 0) {
+      setTrialQuizIndex(1);
+      setTrialQuizSelected(null);
+    }
+  }
+
+  function handleContinueWithoutSubscription() {
+    saveTrialProgress({ trialStep: "done" });
+    router.push("/fiches");
   }
 
   const canGoPrenom = cycle !== "superieur" || superieurText.trim().length > 0;
@@ -508,11 +765,136 @@ export function OnboardingWizard({
           </div>
         )}
 
-        {step === "moyenneActuelle" && (
+        {step === "frequenceRevision" && (
           <div>
             <button
               type="button"
               onClick={() => setStep("prenom")}
+              className="mb-4 rounded-full border border-border bg-black/[0.03] px-4 py-1.5 text-sm text-text-muted transition-colors hover:border-accent hover:text-accent"
+            >
+              ← {t.common.back}
+            </button>
+            <h1 className="font-heading text-2xl font-semibold">{t.onboarding.frequenceRevision.title}</h1>
+            <div className="mt-6 flex flex-col gap-3">
+              {FREQUENCE_REVISION_OPTIONS.map((value) => (
+                <ChoiceCard
+                  key={value}
+                  title={t.onboarding.frequenceRevision.options[value]}
+                  selected={frequenceRevision === value}
+                  disabled={submitting}
+                  onClick={() => handleFrequenceRevisionChoose(value)}
+                />
+              ))}
+            </div>
+            {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+          </div>
+        )}
+
+        {step === "difficulteRevision" && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setStep("frequenceRevision")}
+              className="mb-4 rounded-full border border-border bg-black/[0.03] px-4 py-1.5 text-sm text-text-muted transition-colors hover:border-accent hover:text-accent"
+            >
+              ← {t.common.back}
+            </button>
+            <h1 className="font-heading text-2xl font-semibold">{t.onboarding.difficulteRevision.title}</h1>
+            <div className="mt-6 flex flex-col gap-3">
+              {DIFFICULTE_REVISION_OPTIONS.map((value) => (
+                <ChoiceCard
+                  key={value}
+                  title={t.onboarding.difficulteRevision.options[value]}
+                  selected={difficulteRevision === value}
+                  disabled={submitting}
+                  onClick={() => handleDifficulteRevisionChoose(value)}
+                />
+              ))}
+            </div>
+            {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+          </div>
+        )}
+
+        {step === "methodeActuelle" && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setStep("difficulteRevision")}
+              className="mb-4 rounded-full border border-border bg-black/[0.03] px-4 py-1.5 text-sm text-text-muted transition-colors hover:border-accent hover:text-accent"
+            >
+              ← {t.common.back}
+            </button>
+            <h1 className="font-heading text-2xl font-semibold">{t.onboarding.methodeActuelle.title}</h1>
+            <div className="mt-6 flex flex-col gap-3">
+              {METHODE_ACTUELLE_OPTIONS.map((value) => (
+                <ChoiceCard
+                  key={value}
+                  title={t.onboarding.methodeActuelle.options[value]}
+                  selected={methodeActuelle === value}
+                  disabled={submitting}
+                  onClick={() => handleMethodeActuelleChoose(value)}
+                />
+              ))}
+            </div>
+            {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+          </div>
+        )}
+
+        {step === "delaiExamen" && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setStep("methodeActuelle")}
+              className="mb-4 rounded-full border border-border bg-black/[0.03] px-4 py-1.5 text-sm text-text-muted transition-colors hover:border-accent hover:text-accent"
+            >
+              ← {t.common.back}
+            </button>
+            <h1 className="font-heading text-2xl font-semibold">{t.onboarding.delaiExamen.title}</h1>
+            <div className="mt-6 flex flex-col gap-3">
+              {DELAI_EXAMEN_OPTIONS.map((value) => (
+                <ChoiceCard
+                  key={value}
+                  title={t.onboarding.delaiExamen.options[value]}
+                  selected={delaiExamen === value}
+                  disabled={submitting}
+                  onClick={() => handleDelaiExamenChoose(value)}
+                />
+              ))}
+            </div>
+            {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+          </div>
+        )}
+
+        {step === "lieuRevision" && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setStep("delaiExamen")}
+              className="mb-4 rounded-full border border-border bg-black/[0.03] px-4 py-1.5 text-sm text-text-muted transition-colors hover:border-accent hover:text-accent"
+            >
+              ← {t.common.back}
+            </button>
+            <h1 className="font-heading text-2xl font-semibold">{t.onboarding.lieuRevision.title}</h1>
+            <div className="mt-6 flex flex-col gap-3">
+              {LIEU_REVISION_OPTIONS.map((value) => (
+                <ChoiceCard
+                  key={value}
+                  title={t.onboarding.lieuRevision.options[value]}
+                  selected={lieuRevision === value}
+                  disabled={submitting}
+                  onClick={() => handleLieuRevisionChoose(value)}
+                />
+              ))}
+            </div>
+            {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+          </div>
+        )}
+
+        {step === "moyenneActuelle" && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setStep("lieuRevision")}
               className="mb-4 rounded-full border border-border bg-black/[0.03] px-4 py-1.5 text-sm text-text-muted transition-colors hover:border-accent hover:text-accent"
             >
               ← {t.common.back}
@@ -736,6 +1118,41 @@ export function OnboardingWizard({
                 </p>
               )}
 
+              {(frequenceRevision || difficulteRevision || methodeActuelle || delaiExamen || lieuRevision) && (
+                <div className="mt-4 rounded-xl bg-bg-card p-4 text-left">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+                    {t.onboarding.moyenne.result.ceQueTuAsDit.title}
+                  </p>
+                  <ul className="mt-2 space-y-1.5">
+                    {frequenceRevision && (
+                      <li className="text-sm text-text">
+                        {t.onboarding.moyenne.result.ceQueTuAsDit.frequenceRevision[frequenceRevision]}
+                      </li>
+                    )}
+                    {difficulteRevision && (
+                      <li className="text-sm text-text">
+                        {t.onboarding.moyenne.result.ceQueTuAsDit.difficulteRevision[difficulteRevision]}
+                      </li>
+                    )}
+                    {methodeActuelle && (
+                      <li className="text-sm text-text">
+                        {t.onboarding.moyenne.result.ceQueTuAsDit.methodeActuelle[methodeActuelle]}
+                      </li>
+                    )}
+                    {delaiExamen && (
+                      <li className="text-sm text-text">
+                        {t.onboarding.moyenne.result.ceQueTuAsDit.delaiExamen[delaiExamen]}
+                      </li>
+                    )}
+                    {lieuRevision && (
+                      <li className="text-sm text-text">
+                        {t.onboarding.moyenne.result.ceQueTuAsDit.lieuRevision[lieuRevision]}
+                      </li>
+                    )}
+                  </ul>
+                </div>
+              )}
+
               {blocages.length > 0 && (
                 <div className="mt-4 rounded-xl bg-bg-card p-4 text-left">
                   <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">
@@ -774,8 +1191,220 @@ export function OnboardingWizard({
               onClick={handleFinish}
               disabled={submitting}
             >
-              {submitting ? t.onboarding.moyenne.result.finishing : t.onboarding.moyenne.result.finish}
+              {submitting
+                ? t.onboarding.moyenne.result.finishing
+                : isSubscribed
+                  ? t.onboarding.moyenne.result.finish
+                  : t.onboarding.moyenne.result.discoverReviix}
             </Button>
+          </div>
+        )}
+
+        {step === "trialCourse" && (
+          <div className={TRIAL_CONTENT_BOTTOM_PADDING}>
+            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">
+              {t.onboarding.trial.ficheExempleLabel}
+            </p>
+            <h1 className="mt-1 font-heading text-2xl font-semibold">{t.onboarding.trial.title}</h1>
+            <p className="mt-2 text-sm text-text-muted">{t.onboarding.trial.course.subtitle}</p>
+            <div className="mt-6 flex flex-col gap-3">
+              {TRIAL_COURSE_IDS.map((id) => (
+                <ChoiceCard
+                  key={id}
+                  title={DEMO_COURSES[id].nom}
+                  selected={trialCourseId === id}
+                  onClick={() => setTrialCourseId(id)}
+                />
+              ))}
+            </div>
+            <TrialNextButton
+              onClick={handleTrialCourseNext}
+              disabled={!trialCourseId}
+              label={t.onboarding.trial.next}
+            />
+          </div>
+        )}
+
+        {step === "trialAnalyzing" && (
+          <div className={TRIAL_CONTENT_BOTTOM_PADDING}>
+            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">
+              {t.onboarding.trial.ficheExempleLabel}
+            </p>
+            <h1 className="mt-1 mb-6 font-heading text-2xl font-semibold">{t.onboarding.trial.title}</h1>
+            <AnalyzingScreen
+              key={trialAnalysisRun}
+              totalDurationMs={TRIAL_ANALYZING_DURATION_MS}
+              spinnerLabel={t.onboarding.trial.analyzing.spinnerLabel}
+              items={[
+                t.onboarding.trial.analyzing.step1,
+                t.onboarding.trial.analyzing.step2,
+                t.onboarding.trial.analyzing.step3,
+              ]}
+              onDone={() => {
+                saveTrialProgress({ trialStep: "fiche" });
+                setStep("trialFiche");
+              }}
+            />
+            <TrialNextButton onClick={() => {}} disabled label={t.onboarding.trial.next} />
+          </div>
+        )}
+
+        {step === "trialFiche" && selectedTrialCourse && (
+          <TrialFicheScreen
+            course={selectedTrialCourse}
+            labelText={t.onboarding.trial.ficheExempleLabel}
+            titleText={t.onboarding.trial.title}
+            aRetenirLabel={t.fiches.aRetenir}
+            highlightLabels={t.fiches.highlightLegend}
+            nextLabel={t.onboarding.trial.next}
+            onNext={handleTrialFicheNext}
+          />
+        )}
+
+        {step === "trialExamen" && selectedTrialCourse && (
+          <div className={TRIAL_CONTENT_BOTTOM_PADDING}>
+            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">
+              {t.onboarding.trial.ficheExempleLabel}
+            </p>
+            <h1 className="mt-1 font-heading text-2xl font-semibold">{t.onboarding.trial.title}</h1>
+            <p className="mt-2 text-sm text-text-muted">{t.onboarding.trial.examen.subtitle}</p>
+            <div className="mt-6">
+              <CalendarPicker value={trialExamenDate} onChange={setTrialExamenDate} />
+            </div>
+            {trialExamenDate &&
+              (() => {
+                const ficheCount = selectedTrialCourse.contenu.plan.reduce(
+                  (sum, section) => sum + section.sousPoints.length,
+                  0,
+                );
+                const trialCalc = computeStudyPlan({
+                  currentAverage20: moyenneActuelle,
+                  goal20: moyenneObjectif,
+                  ficheCount,
+                  daysUntilExam: daysUntil(trialExamenDate),
+                  revisionJoursSemaine: ASSUMED_DAYS_PER_WEEK,
+                });
+                return (
+                  <p className="mt-4 text-sm text-text-muted">
+                    {t.onboarding.trial.examen.estimate(
+                      t.examen.wizard.result.minutes(Math.round(trialCalc.minutesPerDay)),
+                    )}
+                  </p>
+                );
+              })()}
+            <TrialNextButton
+              onClick={handleTrialExamenNext}
+              disabled={!trialExamenDate}
+              label={t.onboarding.trial.next}
+            />
+          </div>
+        )}
+
+        {step === "trialPlanning" && selectedTrialCourse && trialExamenDate && (
+          <TrialPlanningScreen
+            course={selectedTrialCourse}
+            examenDate={trialExamenDate}
+            labelText={t.onboarding.trial.ficheExempleLabel}
+            titleText={t.onboarding.trial.title}
+            nextLabel={t.onboarding.trial.next}
+            onNext={handleTrialPlanningNext}
+          />
+        )}
+
+        {step === "trialQuiz" && selectedTrialCourse && (
+          <div className={TRIAL_CONTENT_BOTTOM_PADDING}>
+            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">
+              {t.onboarding.trial.ficheExempleLabel}
+            </p>
+            <h1 className="mt-1 mb-6 font-heading text-2xl font-semibold">{t.onboarding.trial.title}</h1>
+            {[0, 1].map((qIndex) => {
+              if (qIndex > trialQuizIndex && !trialQuizConfirmed[0]) return null;
+              const question = selectedTrialCourse.quiz[qIndex];
+              const confirmed = trialQuizConfirmed[qIndex];
+              const selected = qIndex === trialQuizIndex ? trialQuizSelected : trialQuizAnswers[qIndex];
+              const isCorrect = selected === question.reponseIndex;
+              return (
+                <Card key={qIndex} className="mb-4">
+                  <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-text-muted">
+                    {t.quiz.questionProgress(qIndex + 1, 2)}
+                  </p>
+                  <h2 className="mb-5 font-heading text-xl font-semibold">{question.question}</h2>
+                  <div className="flex flex-col gap-2">
+                    {question.choix.map((choice, i) => {
+                      const isSelected = selected === i;
+                      const showState = confirmed && (i === question.reponseIndex || isSelected);
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          disabled={confirmed}
+                          onClick={() => qIndex === trialQuizIndex && chooseTrialQuizAnswer(i)}
+                          className={`rounded-lg border px-4 py-3 text-left transition-colors ${
+                            showState
+                              ? i === question.reponseIndex
+                                ? "border-success bg-success/15"
+                                : "border-danger bg-danger/15"
+                              : isSelected
+                                ? "border-accent bg-accent/10"
+                                : "border-border bg-bg-elevated hover:border-accent"
+                          }`}
+                        >
+                          {choice}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {confirmed && (
+                    <div
+                      className={`mt-4 rounded-lg border p-4 text-sm ${
+                        isCorrect ? "border-success/50 bg-success/10" : "border-danger/50 bg-danger/10"
+                      }`}
+                    >
+                      <p className="mb-1 font-semibold">{isCorrect ? t.quiz.correctAnswer : t.quiz.wrongAnswer}</p>
+                      <p>{question.explication}</p>
+                    </div>
+                  )}
+                  {!confirmed && qIndex === trialQuizIndex && (
+                    <div className="mt-5 flex justify-end">
+                      <Button disabled={selected === null} onClick={confirmTrialQuizAnswer}>
+                        {t.quiz.confirmButton}
+                      </Button>
+                    </div>
+                  )}
+                </Card>
+              );
+            })}
+            {trialQuizConfirmed[0] && trialQuizConfirmed[1] && (
+              <p className="text-center font-heading text-lg font-semibold text-accent">
+                {t.onboarding.trial.quiz.score(
+                  [trialQuizAnswers[0], trialQuizAnswers[1]].filter(
+                    (a, i) => a === selectedTrialCourse.quiz[i].reponseIndex,
+                  ).length,
+                )}
+              </p>
+            )}
+            <TrialNextButton
+              onClick={handleTrialQuizNext}
+              disabled={!(trialQuizConfirmed[0] && trialQuizConfirmed[1])}
+              label={t.onboarding.trial.next}
+            />
+          </div>
+        )}
+
+        {step === "trialPaiement" && (
+          <div>
+            <h1 className="font-heading text-2xl font-semibold">{t.onboarding.trial.paiement.title}</h1>
+            <p className="mt-2 text-sm text-text-muted">{t.onboarding.trial.paiement.subtitle}</p>
+            <div className="mt-6">
+              <PricingCards />
+            </div>
+            <button
+              type="button"
+              onClick={handleContinueWithoutSubscription}
+              className="mt-6 w-full text-center text-sm text-text-muted underline-offset-2 hover:text-accent hover:underline"
+            >
+              {t.onboarding.trial.paiement.continueWithoutSubscription}
+            </button>
           </div>
         )}
       </div>

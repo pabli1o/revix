@@ -23,6 +23,50 @@ export const onboarding: OnboardingDict = {
     placeholder: "E.g.: Lea, or a nickname…",
     continuer: "Continue",
   },
+  frequenceRevision: {
+    title: "When do you usually revise?",
+    options: {
+      veille_examen: "The night before an exam",
+      quelques_jours_avant: "A few days before",
+      regulierement_semaine: "Regularly through the week",
+      revise_presque_pas: "I barely revise",
+    },
+  },
+  difficulteRevision: {
+    title: "What's your biggest struggle when revising?",
+    options: {
+      ne_sait_pas_par_ou_commencer: "I don't know where to start",
+      manque_de_motivation: "I can't get motivated",
+      oublie_vite: "I understand but forget fast",
+      manque_de_temps: "I'm short on time",
+    },
+  },
+  methodeActuelle: {
+    title: "How do you revise today?",
+    options: {
+      relit_cours: "I reread my notes",
+      recopie_ou_fiches_main: "I copy out my notes or make study cards by hand",
+      videos_ou_applis: "I use videos or apps",
+      ne_sait_pas_trop: "I'm not really sure",
+    },
+  },
+  delaiExamen: {
+    title: "How long until your next important exam?",
+    options: {
+      moins_une_semaine: "Less than a week",
+      une_a_trois_semaines: "1 to 3 weeks",
+      plus_un_mois: "More than a month",
+      ne_sait_pas_encore: "I don't know yet",
+    },
+  },
+  lieuRevision: {
+    title: "Where do you usually revise?",
+    options: {
+      telephone: "On my phone",
+      ordinateur_tablette: "On my computer or tablet",
+      papier: "On paper",
+    },
+  },
   blocages: {
     title: "What's making it hardest to get better grades?",
     subtitle: "Pick as many as apply.",
@@ -77,6 +121,39 @@ export const onboarding: OnboardingDict = {
       disclaimer: "A general estimate — we'll refine it with your actual exams.",
       finish: "Generate my study notes",
       finishing: "One moment…",
+      discoverReviix: "Discover Reviix",
+      ceQueTuAsDit: {
+        title: "What you told us",
+        frequenceRevision: {
+          veille_examen: "You mostly revise the night before an exam: your schedule helps you start a bit earlier.",
+          quelques_jours_avant: "You start a few days before: the schedule spreads your revision over that time.",
+          regulierement_semaine: "You revise regularly through the week: the schedule keeps that rhythm going without you having to think about it.",
+          revise_presque_pas: "You barely revise: short study notes and a simple schedule to start small.",
+        },
+        difficulteRevision: {
+          ne_sait_pas_par_ou_commencer: "You don't know where to start: Reviix tells you what to revise each day.",
+          manque_de_motivation: "You struggle to get motivated: short sessions and a clear schedule to keep moving without getting discouraged.",
+          oublie_vite: "You take it in but forget fast: the quizzes and spaced reminders help you retain it better.",
+          manque_de_temps: "You're short on time: your study notes get straight to the point.",
+        },
+        methodeActuelle: {
+          relit_cours: "You reread your notes: Reviix turns them into study notes that are quicker to go back over.",
+          recopie_ou_fiches_main: "You copy out your notes or make study cards by hand: Reviix saves you that time.",
+          videos_ou_applis: "You use videos or apps: your study notes and quizzes come to complement that.",
+          ne_sait_pas_trop: "You're not really sure how to revise: the schedule suggests what to do, and when.",
+        },
+        delaiExamen: {
+          moins_une_semaine: "Your next important exam is less than a week away: the schedule prioritizes the essentials.",
+          une_a_trois_semaines: "Your next important exam is 1 to 3 weeks away: enough time to spread your revision without rushing.",
+          plus_un_mois: "Your next important exam is more than a month away: the schedule spreads your revision over time.",
+          ne_sait_pas_encore: "You don't know the date yet: you'll be able to add it as soon as you do, in the Exam tab.",
+        },
+        lieuRevision: {
+          telephone: "You mostly revise on your phone: Reviix is built for that.",
+          ordinateur_tablette: "You mostly revise on a computer or tablet: your study notes look just as good there.",
+          papier: "You mostly revise on paper: you can export your study notes as an image to print them.",
+        },
+      },
       commentReviixAide: {
         title: "What you told us, and how Reviix helps",
         parBlocage: {
@@ -89,6 +166,32 @@ export const onboarding: OnboardingDict = {
           temps: "You're short on time: your study notes are ready in 2 minutes.",
         },
       },
+    },
+  },
+  trial: {
+    ficheExempleLabel: "Example study notes",
+    title: "Here's how Reviix works",
+    next: "Next",
+    course: {
+      subtitle: "Pick a course to see Reviix in action.",
+    },
+    analyzing: {
+      spinnerLabel: "Here's what Reviix does with your course",
+      step1: "Reading the course",
+      step2: "Spotting the key ideas",
+      step3: "Laying out the study notes",
+    },
+    examen: {
+      subtitle: "Fill in an exam date.",
+      estimate: (minutes: string) => `At that pace, Reviix would suggest around ${minutes} per day.`,
+    },
+    quiz: {
+      score: (n: number) => `Score: ${n}/2`,
+    },
+    paiement: {
+      title: "Choose your plan",
+      subtitle: "To continue with your own courses.",
+      continueWithoutSubscription: "Continue without subscribing",
     },
   },
   genericError: "Something went wrong.",
