@@ -19,6 +19,7 @@ import { formatEuros, formatNumber } from "@/lib/i18n/format";
 export function PricingCards({
   currentTier,
   draftId,
+  resumeLocalDraft,
   onCheckoutError,
 }: {
   /** Marks one card as the user's current plan (disabled, "Abonnement
@@ -27,6 +28,16 @@ export function PricingCards({
    * subscriber who has no tier yet. */
   currentTier?: SubscriptionTier | null;
   draftId?: string;
+  /** The trial's own "teste avec ton propre cours" payment screen (see
+   * wizard.tsx's trialPaiement step): the course the student added lives
+   * in the browser's local IndexedDB draft (components/fiches/new/
+   * local-draft.ts), not yet as a server-side fiche_drafts row (nothing's
+   * been generated — there's no draftId to pass). Tells the checkout
+   * route to send them back to /fiches/new?resume=1 instead, which
+   * already knows how to load that exact draft (same mechanism an
+   * anonymous visitor's course survives signup with). Mutually exclusive
+   * with draftId. */
+  resumeLocalDraft?: boolean;
   onCheckoutError?: (message: string) => void;
 }) {
   const { t, locale } = useLocale();
@@ -42,7 +53,7 @@ export function PricingCards({
     const res = await fetch("/api/whop/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tier, ...(draftId ? { draftId } : {}) }),
+      body: JSON.stringify({ tier, ...(draftId ? { draftId } : {}), ...(resumeLocalDraft ? { resumeLocalDraft: true } : {}) }),
     });
     const data = (await res.json()) as { url?: string; error?: string };
     if (data.url) {

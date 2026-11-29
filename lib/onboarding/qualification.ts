@@ -79,6 +79,8 @@ export const TRIAL_STEPS = [
   "examen",
   "planning",
   "quiz",
+  "accroche",
+  "creation",
   "paiement",
   "done",
 ] as const;

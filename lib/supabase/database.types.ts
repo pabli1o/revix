@@ -187,6 +187,11 @@ export type SubscriptionRow = {
   status: SubscriptionStatus;
   tier: SubscriptionTier | null;
   current_period_end: string | null;
+  // Whop's own cancel_at_period_end on the membership (migration 0019) —
+  // kept in sync from both the cancel/resume API routes (immediately) and
+  // the membership.cancel_at_period_end_changed webhook (in case that
+  // route's own write is ever missed — see app/api/whop/webhook/route.ts).
+  cancel_at_period_end: boolean;
   ai_cost_usd_period: number;
   extra_credit_usd_period: number;
   created_at: string;

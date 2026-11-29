@@ -37,6 +37,12 @@ type Step = "sources" | "generating" | "validation" | "preparing";
 // live in assign-flow.tsx after a full navigation away from here.
 const CREATION_FLOW_TOTAL_STEPS = 4;
 
+// Mirrors assign-flow.tsx's own polling constants — see the
+// subscriptionRequired-polling effect below for why this flow needs the
+// exact same race handled a second time.
+const SUBSCRIPTION_POLL_INTERVAL_MS = 1500;
+const SUBSCRIPTION_MAX_POLLS = 8;
+
 /** Thrown by submitChunk so a failed chunk's reason (including whether it
  * was an AI usage cap, or no active subscription) survives
  * Promise.allSettled as a rejection. */
@@ -205,6 +211,48 @@ export function CreationFlow({
           console.error("[creation-flow] anonymous loadDraftSources() threw:", err);
         });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** The trial's own "teste avec ton propre cours" payment screen (see
+   * components/onboarding/wizard.tsx's trialPaiement step) sends a
+   * freshly-subscribed student back here via resumeFromDraft — but
+   * initialSubscriptionRequired was computed server-side at the start of
+   * that redirect, and Whop's membership.activated webhook can land a
+   * moment after the browser does (the exact race assign-flow.tsx's own
+   * polling effect exists for). Without this, a student who just paid
+   * could land on the "abonne-toi" screen instead of their restored
+   * draft. Stops polling as soon as /api/me reports an active
+   * subscription, or after SUBSCRIPTION_MAX_POLLS — at which point the
+   * subscriptionRequired screen is still there as a fallback (with its
+   * own "voir les abonnements" CTA), never a dead end. */
+  useEffect(() => {
+    if (!resumeFromDraft || !initialSubscriptionRequired) return;
+    let cancelled = false;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let pollCount = 0;
+
+    async function poll() {
+      const { data } = await fetchJson<{ subscription?: { isActive: boolean } }>(
+        "/api/me",
+        undefined,
+        t.common.network,
+      ).catch(() => ({ status: 0, data: null }));
+      if (cancelled) return;
+      if (data?.subscription?.isActive) {
+        setSubscriptionRequired(false);
+        return;
+      }
+      pollCount += 1;
+      if (pollCount >= SUBSCRIPTION_MAX_POLLS) return;
+      timeoutId = setTimeout(poll, SUBSCRIPTION_POLL_INTERVAL_MS);
+    }
+
+    poll();
+    return () => {
+      cancelled = true;
+      clearTimeout(timeoutId);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

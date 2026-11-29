@@ -23,7 +23,11 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: t.errors.common.unauthenticated }, { status: 401 });
 
-  const body = (await request.json().catch(() => null)) as { tier?: string; draftId?: string } | null;
+  const body = (await request.json().catch(() => null)) as {
+    tier?: string;
+    draftId?: string;
+    resumeLocalDraft?: boolean;
+  } | null;
   const tier = body?.tier;
   // isSubscriptionTier alone would still accept "tier3" — TIERS keeps it
   // configured so an existing subscriber's access check still works (see
@@ -37,6 +41,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: t.errors.whop.invalidOffer }, { status: 400 });
   }
   const draftId = body?.draftId;
+  const resumeLocalDraft = body?.resumeLocalDraft === true;
 
   const planId = whopEnv(PLAN_ENV_BY_TIER[tier]);
   if (!planId) return NextResponse.json({ error: t.errors.whop.missingConfig }, { status: 500 });
@@ -52,9 +57,20 @@ export async function POST(request: Request) {
   // doesn't trust it blindly either way: it polls /api/me for the
   // subscription to actually turn active (the webhook can land a moment
   // after the redirect) and falls back to a timeout state if it never does.
+  //
+  // resumeLocalDraft (the trial's own "teste avec ton propre cours"
+  // payment screen — see components/onboarding/wizard.tsx's trialPaiement
+  // step) has no server-side draftId at all: nothing was generated yet,
+  // so the course the student added only exists in the browser's own
+  // IndexedDB draft (components/fiches/new/local-draft.ts). Sending them
+  // to /fiches/new?resume=1 loads that exact draft — creation-flow.tsx
+  // already polls /api/me the same way for this case (see its own
+  // resumeFromDraft + initialSubscriptionRequired handling).
   const redirectUrl = draftId
     ? `${siteUrl}/fiches/new/assign?draft=${draftId}&checkout=success`
-    : `${siteUrl}/abonnement?checkout=success`;
+    : resumeLocalDraft
+      ? `${siteUrl}/fiches/new?resume=1&checkout=success`
+      : `${siteUrl}/abonnement?checkout=success`;
 
   // Logged unconditionally — confirms siteUrl was derived from this exact
   // request's own Host header (see getSiteUrl) rather than a possibly

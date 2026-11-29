@@ -7,6 +7,7 @@ export const abonnement: AbonnementDict = {
   profileTitle: "Profile",
   subscriptionTitle: "Subscription",
   activeSubscription: (tierLabel: string) => `${tierLabel} plan active`,
+  activeUntil: (date: string) => `Your subscription is active until ${date}. It will end after that.`,
   creditsUsedThisMonth: "Credits used this month",
   creditsCount: (used: number, total: number) => `${nf.format(used)} / ${nf.format(total)} credits`,
   extraCreditsNote: (count: number) => `Including ${nf.format(count)} credits added this month.`,
@@ -37,11 +38,19 @@ export const abonnement: AbonnementDict = {
   addCreditsButton: "Add credits",
   redirecting: "Redirecting…",
   buyCreditError: "Couldn't start the payment.",
-  cancelConfirm:
-    "Cancel your subscription? You'll keep access until the end of the current period, then it won't renew.",
   cancelButton: "Cancel my subscription",
   cancelling: "Cancelling…",
   cancelError: "Couldn't cancel the subscription.",
+  cancelModal: {
+    title: "Are you sure you want to leave Reviix?",
+    body: (date: string) =>
+      `Your subscription will stay active until ${date}. After that, you'll lose access to creating study notes, the schedule, and the quiz.`,
+    confirm: "Yes, cancel",
+    back: "No, stay",
+  },
+  resumeButton: "Resume my subscription",
+  resuming: "Resuming…",
+  resumeError: "Couldn't resume the subscription.",
 
   tierLabels: {
     tier0: "Notes",

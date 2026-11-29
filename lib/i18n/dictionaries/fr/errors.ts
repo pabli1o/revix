@@ -66,6 +66,12 @@ export const errors = {
     invalidOffer: "Offre invalide",
     missingConfig: "Configuration Whop manquante",
     checkoutCreationFailed: "Impossible de créer la session de paiement",
+    // Never the raw Whop error (code, message) — shown as-is whatever the
+    // real cause (permissions, network, a Whop-side refusal) so a student
+    // never sees API internals. See app/api/whop/cancel-subscription and
+    // resume-subscription routes.
+    cancellationFailed: "La résiliation n'a pas pu être effectuée, réessaie ou contacte-nous.",
+    resumeFailed: "La reprise n'a pas pu être effectuée, réessaie ou contacte-nous.",
   },
   /** lib/anthropic/client.ts's generateJson() — these can reach the user
    * as-is via the 502 branch in app/api/fiches/generate/route.ts and

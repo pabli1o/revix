@@ -196,6 +196,43 @@ export function LandingPage() {
         </Reveal>
       </section>
 
+      {/* 3b. Avant / Avec Reviix — a second, more structured pass over the
+          same argument right after the pain-point cards. */}
+      <section className="mx-auto max-w-3xl px-4 pt-20 pb-4 sm:px-6">
+        <Reveal>
+          <h2 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">{d.avantApres.title}</h2>
+        </Reveal>
+        <div className="mt-10 flex flex-col gap-3">
+          {d.avantApres.rows.map((row, i) => (
+            <Reveal key={row.avant} delay={i * 80}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl border border-border bg-bg-card p-5">
+                  <p className="font-mono text-xs font-semibold uppercase tracking-wider text-text-muted">
+                    {d.avantApres.avantLabel}
+                  </p>
+                  <p className="mt-2 text-base font-medium text-text-muted sm:text-lg">{row.avant}</p>
+                </div>
+                <div className="rounded-2xl border border-accent/40 bg-accent/5 p-5">
+                  <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">
+                    {d.avantApres.apresLabel}
+                  </p>
+                  <p className="mt-2 text-base font-semibold sm:text-lg">{row.apres}</p>
+                </div>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
+      {/* 3c. Phrase-choc isolée entre les sections. */}
+      <section className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
+        <Reveal>
+          <p className="text-center text-3xl font-bold tracking-tight sm:text-5xl">
+            {d.punchlines.arreteDePerdreDesHeures}
+          </p>
+        </Reveal>
+      </section>
+
       {/* 4. Comment ça marche */}
       <section id="comment-ca-marche" className="mx-auto max-w-5xl scroll-mt-20 px-4 pt-20 pb-4 sm:px-6">
         <Reveal>
@@ -241,6 +278,15 @@ export function LandingPage() {
             </Reveal>
           ))}
         </div>
+      </section>
+
+      {/* 7b. Deuxième phrase-choc, avant la FAQ. */}
+      <section className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
+        <Reveal>
+          <p className="text-center text-3xl font-bold tracking-tight sm:text-5xl">
+            {d.punchlines.moinsDeTempsARecopier}
+          </p>
+        </Reveal>
       </section>
 
       {/* 8. FAQ */}

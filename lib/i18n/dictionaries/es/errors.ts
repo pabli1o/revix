@@ -61,6 +61,8 @@ export const errors: ErrorsDict = {
     invalidOffer: "Plan no válido",
     missingConfig: "Falta la configuración de Whop",
     checkoutCreationFailed: "No se pudo crear la sesión de pago",
+    cancellationFailed: "No se pudo completar la cancelación, inténtalo de nuevo o contáctanos.",
+    resumeFailed: "No se pudo completar la reanudación, inténtalo de nuevo o contáctanos.",
   },
   generation: {
     truncatedResponse: "Respuesta truncada: contenido demasiado denso para una sola generación.",

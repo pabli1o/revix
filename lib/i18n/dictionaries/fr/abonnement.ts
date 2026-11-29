@@ -9,6 +9,11 @@ export const abonnement = {
   profileTitle: "Profil",
   subscriptionTitle: "Abonnement",
   activeSubscription: (tierLabel: string) => `Abonnement ${tierLabel} actif`,
+  // Shown instead of activeSubscription once "Résilier" has been confirmed
+  // (cancel_at_period_end=true) and the paid period hasn't ended yet —
+  // access continues exactly as before until that date (see
+  // app/(app)/abonnement/page.tsx).
+  activeUntil: (date: string) => `Ton abonnement est actif jusqu'au ${date}. Ensuite, il prendra fin.`,
   creditsUsedThisMonth: "Crédits utilisés ce mois-ci",
   creditsCount: (used: number, total: number) => `${nf.format(used)} / ${nf.format(total)} crédits`,
   extraCreditsNote: (count: number) => `Dont ${nf.format(count)} crédits ajoutés ce mois-ci.`,
@@ -43,11 +48,19 @@ export const abonnement = {
   addCreditsButton: "Ajouter des crédits",
   redirecting: "Redirection…",
   buyCreditError: "Impossible de démarrer le paiement.",
-  cancelConfirm:
-    "Résilier ton abonnement ? Tu garderas l'accès jusqu'à la fin de la période en cours, puis il ne sera pas renouvelé.",
   cancelButton: "Résilier mon abonnement",
   cancelling: "Résiliation…",
   cancelError: "Impossible de résilier l'abonnement.",
+  cancelModal: {
+    title: "Es-tu sûr de vouloir quitter Reviix ?",
+    body: (date: string) =>
+      `Ton abonnement restera actif jusqu'au ${date}. Après cette date, tu n'auras plus accès à la création de fiches, au planning ni au quiz.`,
+    confirm: "Oui, résilier",
+    back: "Non, rester",
+  },
+  resumeButton: "Reprendre mon abonnement",
+  resuming: "Reprise…",
+  resumeError: "Impossible de reprendre l'abonnement.",
 
   // Pricing cards (tier.label itself comes from lib/subscription/constants.ts,
   // which is shared/untranslated config — this map supplies the localized

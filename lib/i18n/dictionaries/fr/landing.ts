@@ -63,6 +63,14 @@ export const landing = {
       "Le soir, tu culpabilises de ne pas avoir assez travaillé.",
       "Ta moyenne stagne, et tu ne sais plus quoi changer.",
       "Tu as peur de décevoir, de rater ton année, de fermer des portes pour la suite.",
+      "Toi aussi, tu passes des heures à réviser sans avoir de bonnes notes.",
+      "Tu révises beaucoup, mais ça ne se voit pas sur tes copies.",
+      "Tu passes ta soirée à recopier ton cours au lieu de l'apprendre.",
+      "Tu as peur d'oublier la moitié du programme le jour de l'examen.",
+      "Tu regardes ton planning et tu ne sais même pas par quoi commencer.",
+      "Tu as l'impression de travailler plus que les autres, pour de moins bons résultats.",
+      "Tu te couches tard, fatigué, avec le sentiment de ne pas en avoir fait assez.",
+      "Tu stresses à chaque contrôle et tu redoutes le moment de rendre ta copie.",
     ],
     transition: "Le problème n'est pas toi. C'est la méthode. Personne ne t'a appris à réviser.",
     withReviixTitle: "Avec Reviix",
@@ -73,6 +81,28 @@ export const landing = {
       "Un objectif de note, avec le temps à y consacrer.",
     ],
     cta: "Générer mes fiches",
+  },
+  // A second, more structured pass over the same argument (pain on the
+  // left, the matching Reviix feature on the right) — placed right after
+  // painPoints, before "Comment ça marche". Never a result/grade promise,
+  // only what the product actually does (mirrors withReviixItems above).
+  avantApres: {
+    title: "Avant / Avec Reviix",
+    avantLabel: "Avant",
+    apresLabel: "Avec Reviix",
+    rows: [
+      { avant: "Des heures à recopier ton cours", apres: "Tes fiches de révision en moins de 2 minutes" },
+      { avant: "Aucun plan avant l'examen", apres: "Un planning jusqu'au jour J" },
+      { avant: "Tu ne sais pas si tu as compris", apres: "Un quiz pour t'entraîner" },
+      { avant: "Tu ne sais pas quel objectif viser", apres: "Un objectif de note, avec le temps à y consacrer" },
+    ],
+  },
+  // Large standalone one-liners dropped between sections (see
+  // landing-page.tsx) — never a statistic, never a guarantee, just a
+  // direct, short reframe of the same argument.
+  punchlines: {
+    arreteDePerdreDesHeures: "Arrête de perdre des heures à faire tes fiches à la main. Ta fiche en moins de 2 minutes.",
+    moinsDeTempsARecopier: "Moins de temps à recopier, plus de temps à retenir.",
   },
   howItWorks: {
     title: "Comment ça marche",

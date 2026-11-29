@@ -59,6 +59,8 @@ export const errors: ErrorsDict = {
     invalidOffer: "Invalid plan",
     missingConfig: "Missing Whop configuration",
     checkoutCreationFailed: "Couldn't create the checkout session",
+    cancellationFailed: "The cancellation couldn't go through — try again or contact us.",
+    resumeFailed: "Resuming couldn't go through — try again or contact us.",
   },
   generation: {
     truncatedResponse: "Truncated response: content too dense for a single generation.",

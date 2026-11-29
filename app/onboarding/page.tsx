@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { OnboardingWizard, type Step } from "@/components/onboarding/wizard";
+import { OnboardingWizard, TRIAL_STEP_TO_STEP, type Step } from "@/components/onboarding/wizard";
 import { getSubscriptionInfo } from "@/lib/subscription/gate";
 import type { OnboardingReponses } from "@/lib/onboarding/qualification";
 
@@ -74,8 +74,11 @@ export default async function OnboardingPage() {
   //    result were never separately resumable either).
   //  - onboarding_completed already true but the trial isn't finished
   //    (see trialFinished above): resume directly inside the trial, at
-  //    reponses.trialStep — never re-asking the qualification/moyenne
-  //    questions it already answered to get there.
+  //    reponses.trialStep (mapped through TRIAL_STEP_TO_STEP — the
+  //    persisted TrialStep values and this wizard's own Step values are
+  //    deliberately different strings, see wizard.tsx) — never re-asking
+  //    the qualification/moyenne questions it already answered to get
+  //    there.
   //
   // Three personalization questions were removed as duplicates
   // (methodeRevision, prochainExamen, difficulteRevision — see
@@ -85,8 +88,8 @@ export default async function OnboardingPage() {
   // checkpoint logic never reads them, and resuming simply re-asks the
   // surviving equivalent question if it wasn't separately answered.
   const initialStep: Step =
-    profile?.onboarding_completed && !trialFinished
-      ? (reponses.trialStep as Step)
+    profile?.onboarding_completed && !trialFinished && reponses.trialStep
+      ? TRIAL_STEP_TO_STEP[reponses.trialStep]
       : !profile?.classe_cycle
         ? "classe"
         : !reponses.blocages

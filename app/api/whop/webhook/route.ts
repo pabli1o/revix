@@ -51,7 +51,17 @@ function mapMembershipStatus(status: Whop.MembershipStatus): SubscriptionStatus 
  * Only ever called for a subscription plan's membership — an
  * "ai_credit_topup" one is routed to grantAiCredit instead (see the
  * membership.activated case below) precisely so this never overwrites the
- * subscription's own whop_membership_id with a one-time purchase's. */
+ * subscription's own whop_membership_id with a one-time purchase's.
+ *
+ * Also the handler for membership.cancel_at_period_end_changed (see the
+ * switch below) — that event carries the exact same full Whop.Membership
+ * shape, so this one function keeps both in sync with whatever Whop's
+ * current view of the membership is, cancel_at_period_end included. This
+ * is a fallback for that field: app/api/whop/cancel-subscription and
+ * resume-subscription already write it immediately from the Whop API's
+ * own response, so the student's own screen is correct right away — this
+ * just means a *second* device, or a cancellation made directly on
+ * Whop's own site, still lands here correctly once the webhook arrives. */
 async function upsertFromMembership(membership: Whop.Membership, tag: string) {
   const metadata = membership.metadata as Record<string, unknown> | null;
   const userId = metadata?.userId as string | undefined;
@@ -71,6 +81,7 @@ async function upsertFromMembership(membership: Whop.Membership, tag: string) {
       status: mapMembershipStatus(membership.status),
       tier,
       current_period_end: membership.current_period_end,
+      cancel_at_period_end: membership.cancel_at_period_end,
     },
     { onConflict: "user_id" },
   );
@@ -219,6 +230,20 @@ export async function POST(request: Request) {
 
     case "membership.deactivated": {
       await deactivateMembership(event.data as Whop.Membership);
+      break;
+    }
+
+    // Fires whenever cancel_at_period_end toggles either way — both a
+    // "Résilier" (true) and a "Reprendre mon abonnement" (false), whether
+    // done through this app or directly on Whop's own site. Never changes
+    // `status`, so access is never cut here: only membership.deactivated
+    // (above) does that, and only once the paid period actually ends.
+    case "membership.cancel_at_period_end_changed": {
+      const membership = event.data as Whop.Membership;
+      const metadata = membership.metadata as Record<string, unknown> | null;
+      if (metadata?.type !== "ai_credit_topup") {
+        await upsertFromMembership(membership, tag);
+      }
       break;
     }
 

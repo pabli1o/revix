@@ -161,6 +161,15 @@ export const onboarding: OnboardingDict = {
       title: "Here's an example quiz",
       score: (n: number) => `Score: ${n}/2`,
     },
+    accroche: {
+      title: "Now, try it with your own course",
+      body: "You just saw how Reviix works on an example. Your turn: add your course and create your first note.",
+    },
+    creation: {
+      label: "Your course",
+      title: "Add your course",
+      createButton: "Create a note",
+    },
     paiement: {
       headline: (from: string, to: string) => `Do the same with your own course. Go from ${from} to ${to} average.`,
       headlineNoMoyenne: "Do the same with your own course.",

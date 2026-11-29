@@ -10,17 +10,34 @@ export interface SubscriptionInfo {
   tier: SubscriptionTier | null;
   aiCostUsdPeriod: number;
   extraCreditUsdPeriod: number;
+  /** True once "Résilier" (or a cancellation made directly on Whop's own
+   * site) has scheduled the membership to stop renewing — access stays
+   * active (isActive still true) until currentPeriodEnd. See
+   * app/(app)/abonnement/page.tsx's "actif jusqu'au" copy. */
+  cancelAtPeriodEnd: boolean;
+  /** ISO timestamp of the current paid period's end, or null if never
+   * set (no subscription yet). Meaningful regardless of
+   * cancelAtPeriodEnd — it's also just "when does this renew". */
+  currentPeriodEnd: string | null;
 }
 
 export async function getSubscriptionInfo(userId: string | null | undefined): Promise<SubscriptionInfo> {
   if (!userId) {
-    return { status: "inactive", isActive: false, tier: null, aiCostUsdPeriod: 0, extraCreditUsdPeriod: 0 };
+    return {
+      status: "inactive",
+      isActive: false,
+      tier: null,
+      aiCostUsdPeriod: 0,
+      extraCreditUsdPeriod: 0,
+      cancelAtPeriodEnd: false,
+      currentPeriodEnd: null,
+    };
   }
 
   const admin = createAdminClient();
   const { data } = await admin
     .from("subscriptions")
-    .select("status, tier, ai_cost_usd_period, extra_credit_usd_period")
+    .select("status, tier, ai_cost_usd_period, extra_credit_usd_period, cancel_at_period_end, current_period_end")
     .eq("user_id", userId)
     .maybeSingle();
 
@@ -32,6 +49,8 @@ export async function getSubscriptionInfo(userId: string | null | undefined): Pr
     tier: isActive ? ((data?.tier as SubscriptionTier | null) ?? null) : null,
     aiCostUsdPeriod: data?.ai_cost_usd_period ?? 0,
     extraCreditUsdPeriod: data?.extra_credit_usd_period ?? 0,
+    cancelAtPeriodEnd: isActive ? (data?.cancel_at_period_end ?? false) : false,
+    currentPeriodEnd: data?.current_period_end ?? null,
   };
 }
 

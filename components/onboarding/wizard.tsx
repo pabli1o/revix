@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ChoiceCard } from "@/components/ui/choice-card";
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -12,7 +13,8 @@ import { Confetti } from "@/components/ui/confetti";
 import { GradeSlider } from "@/components/examen/grade-slider";
 import { CalendarPicker } from "@/components/planning/calendar-picker";
 import { consumeResumeFicheCreation } from "@/components/fiches/new/resume-flag";
-import { clearDraftSources } from "@/components/fiches/new/local-draft";
+import { clearDraftSources, saveDraftSources } from "@/components/fiches/new/local-draft";
+import { SourcePicker, makeTextSource, type PendingSource } from "@/components/fiches/new/source-picker";
 import { saveLocalOnboarding, loadLocalOnboarding, clearLocalOnboarding } from "./local-onboarding";
 import { TrialNextButton, TRIAL_CONTENT_BOTTOM_PADDING } from "./trial-next-button";
 import { TrialLoadingScreen } from "./trial-loading-screen";
@@ -99,7 +101,30 @@ export type Step =
   | "trialExamen"
   | "trialPlanning"
   | "trialQuiz"
+  | "trialAccroche"
+  | "trialCreation"
   | "trialPaiement";
+
+/** Maps a persisted TrialStep (profiles.onboarding_reponses.trialStep —
+ * see lib/onboarding/qualification.ts) to this wizard's own Step values,
+ * used by app/onboarding/page.tsx to resume mid-trial. The two sets of
+ * strings differ (TrialStep has no "trial" prefix) precisely so the DB
+ * value stays a plain, screen-agnostic log of progress rather than
+ * coupling the stored data to this component's internal naming. */
+export const TRIAL_STEP_TO_STEP: Record<TrialStep, Step> = {
+  course: "trialCourse",
+  analyzing: "trialAnalyzing",
+  fiche: "trialFiche",
+  examen: "trialExamen",
+  planning: "trialPlanning",
+  quiz: "trialQuiz",
+  accroche: "trialAccroche",
+  creation: "trialCreation",
+  paiement: "trialPaiement",
+  // Never actually read — app/onboarding/page.tsx only consults this map
+  // when the trial isn't finished yet, and "done" always means it is.
+  done: "trialPaiement",
+};
 // Every personalization question comes before the 2 moyenne screens,
 // which are always last right before the analyzing animation — see the
 // brief's reordering. (analyzing/result/trial* are deliberately excluded:
@@ -204,6 +229,16 @@ export function OnboardingWizard({
   const [trialCourseId, setTrialCourseId] = useState<TrialCourseId | null>(prefill?.trialCourseId ?? null);
   const [trialAnalysisRun, setTrialAnalysisRun] = useState(0);
   const [trialExamenDate, setTrialExamenDate] = useState<string | null>(prefill?.trialExamenDate ?? null);
+  // The trial's own "teste avec ton propre cours" creation screen (item B
+  // of the brief) — the real add-PDF/photo/texte widget, pre-payment, no
+  // Claude call. Never prefilled: it never needs to resume mid-screen the
+  // way the rest of the trial does (see TRIAL_STEP_TO_STEP — "creation"
+  // just re-renders this same empty picker; nothing was generated yet to
+  // lose by restarting it).
+  const [trialSources, setTrialSources] = useState<PendingSource[]>([]);
+  const [trialTextDraft, setTrialTextDraft] = useState("");
+  const [trialCreationSaving, setTrialCreationSaving] = useState(false);
+  const [trialCreationError, setTrialCreationError] = useState<string | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -565,6 +600,59 @@ export function OnboardingWizard({
   }
 
   function handleTrialQuizNext() {
+    saveTrialProgress({ trialStep: "accroche" });
+    setStep("trialAccroche");
+  }
+
+  function handleTrialAccrocheNext() {
+    saveTrialProgress({ trialStep: "creation" });
+    setStep("trialCreation");
+  }
+
+  /** Text left in the box still counts as a source, mirroring
+   * creation-flow.tsx's addPendingTextIfAny exactly — same UX, same
+   * reasoning (see that file's doc comment). */
+  function addTrialPendingTextIfAny(): PendingSource[] {
+    const trimmed = trialTextDraft.trim();
+    if (!trimmed) return trialSources;
+    const next = [...trialSources, makeTextSource(trimmed, t.fiches.typedNotesName)];
+    setTrialSources(next);
+    setTrialTextDraft("");
+    return next;
+  }
+
+  /** "Créer une fiche" on the trial's own course-creation screen — never
+   * calls the real generation endpoint (no Claude call at this stage, per
+   * the brief): persists whatever the student added to the same local
+   * IndexedDB draft the real /fiches/new page already knows how to resume
+   * from (components/fiches/new/local-draft.ts — normally used to survive
+   * an anonymous visitor's trip through signup), then opens the payment
+   * screen. If they go on to actually subscribe, PricingCards' checkout
+   * redirect (resumeLocalDraft below) sends them to
+   * /fiches/new?resume=1, which loads this exact draft and lets them
+   * finish for real with the course already there — no do-over. */
+  async function handleTrialCreateFiche() {
+    const effectiveSources = addTrialPendingTextIfAny();
+    if (effectiveSources.length === 0) return;
+
+    setTrialCreationError(null);
+    setTrialCreationSaving(true);
+    try {
+      const { dropped } = await saveDraftSources(effectiveSources);
+      if (dropped.length > 0) {
+        const remaining = effectiveSources.filter((s) => !dropped.some((d) => d.id === s.id));
+        setTrialSources(remaining);
+        setTrialCreationError(t.fiches.droppedSources(dropped.map((d) => d.nom)));
+        if (remaining.length === 0) return;
+      }
+    } catch (err) {
+      console.error("[wizard] handleTrialCreateFiche: saveDraftSources() failed:", err);
+      setTrialCreationError(t.fiches.draftSaveFailedBeforeSignup);
+      return;
+    } finally {
+      setTrialCreationSaving(false);
+    }
+
     saveTrialProgress({ trialStep: "paiement" });
     setStep("trialPaiement");
   }
@@ -1141,6 +1229,49 @@ export function OnboardingWizard({
           />
         )}
 
+        {step === "trialAccroche" && (
+          <div className={TRIAL_CONTENT_BOTTOM_PADDING}>
+            <h1 className="mt-1 font-heading text-2xl font-semibold">{t.onboarding.trial.accroche.title}</h1>
+            <p className="mt-2 text-sm text-text-muted">{t.onboarding.trial.accroche.body}</p>
+            <TrialNextButton onClick={handleTrialAccrocheNext} disabled={false} label={t.onboarding.trial.next} />
+          </div>
+        )}
+
+        {step === "trialCreation" && (
+          <div className={TRIAL_CONTENT_BOTTOM_PADDING}>
+            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">
+              {t.onboarding.trial.creation.label}
+            </p>
+            <h1 className="mt-1 font-heading text-2xl font-semibold">{t.onboarding.trial.creation.title}</h1>
+            <Card className="mt-6">
+              <SourcePicker
+                sources={trialSources}
+                onChange={setTrialSources}
+                deferUpload={false}
+                textDraft={trialTextDraft}
+                onTextDraftChange={setTrialTextDraft}
+              />
+              {trialCreationError && (
+                <p className="mt-4 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
+                  {trialCreationError}
+                </p>
+              )}
+              <Button
+                className="mt-6 w-full"
+                disabled={
+                  (trialSources.length === 0 && trialTextDraft.trim().length === 0) || trialCreationSaving
+                }
+                onClick={handleTrialCreateFiche}
+              >
+                {trialCreationSaving ? t.fiches.oneInstant : t.onboarding.trial.creation.createButton}
+              </Button>
+              {trialSources.length === 0 && trialTextDraft.trim().length === 0 && (
+                <p className="mt-2 text-center text-sm text-text-muted">{t.fiches.generateDisabledReason}</p>
+              )}
+            </Card>
+          </div>
+        )}
+
         {step === "trialPaiement" && (
           <div>
             <h1 className="font-heading text-2xl font-semibold">
@@ -1155,7 +1286,7 @@ export function OnboardingWizard({
             <h2 className="mt-6 font-heading text-xl font-semibold">{t.onboarding.trial.paiement.title}</h2>
             <p className="mt-2 text-sm text-text-muted">{t.onboarding.trial.paiement.subtitle}</p>
             <div className="mt-6">
-              <PricingCards />
+              <PricingCards resumeLocalDraft />
             </div>
             <button
               type="button"

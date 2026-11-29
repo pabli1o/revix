@@ -4,11 +4,23 @@ import { getAuthedUser } from "@/lib/supabase/auth";
 import { getSubscriptionInfo } from "@/lib/subscription/gate";
 import { EXTRA_CREDIT_CREDITS, EXTRA_CREDIT_PRICE_EUR, TIERS, usdToCredits } from "@/lib/subscription/constants";
 import { Card } from "@/components/ui/card";
-import { BuyCreditButton, ManageSubscriptionButton } from "@/components/abonnement/subscribe-actions";
+import {
+  BuyCreditButton,
+  ManageSubscriptionButton,
+  ResumeSubscriptionButton,
+} from "@/components/abonnement/subscribe-actions";
 import { PricingCards } from "@/components/abonnement/pricing-cards";
 import { ProfileForm } from "@/components/abonnement/profile-form";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
-import { formatEuros } from "@/lib/i18n/format";
+import { formatEuros, formatDate } from "@/lib/i18n/format";
+
+/** Mirrors lib/examen/goal-calc.ts's daysUntil — a plain helper rather than
+ * an inline `Date.now()` in the component body, which the React compiler's
+ * purity check flags even in a server component that only ever runs this
+ * once per request. */
+function isInFuture(date: Date): boolean {
+  return date.getTime() > new Date().getTime();
+}
 
 export default async function AbonnementPage() {
   const supabase = await createClient();
@@ -27,6 +39,17 @@ export default async function AbonnementPage() {
   const extraCredits = usdToCredits(subscription.extraCreditUsdPeriod);
   const totalCredits = tier ? tier.credits + extraCredits : 0;
   const capReached = tier ? creditsUsed >= totalCredits : false;
+
+  // "Résilier" keeps access until this date, never cutting it off early —
+  // see app/api/whop/cancel-subscription/route.ts. A resumable
+  // cancellation is only shown while that date is still in the future;
+  // once it's passed, the webhook (or a reload) should already have moved
+  // the account to "inactive" and this whole card stops rendering anyway.
+  const periodEnd = subscription.currentPeriodEnd ? new Date(subscription.currentPeriodEnd) : null;
+  const periodEndLabel = periodEnd
+    ? formatDate(periodEnd, locale, { day: "numeric", month: "long", year: "numeric" })
+    : null;
+  const isCancelling = subscription.cancelAtPeriodEnd && periodEnd != null && isInFuture(periodEnd);
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-8">
@@ -49,9 +72,15 @@ export default async function AbonnementPage() {
         {subscription.isActive && tier && (
           <Card className="mb-4">
             <div className="flex flex-col gap-3">
-              <p className="rounded-lg border border-success/40 bg-success/10 p-3 text-sm text-success">
-                {t.abonnement.activeSubscription(tierLabel ?? tier.label)}
-              </p>
+              {isCancelling && periodEndLabel ? (
+                <p className="rounded-lg border border-accent/40 bg-accent/10 p-3 text-sm">
+                  {t.abonnement.activeUntil(periodEndLabel)}
+                </p>
+              ) : (
+                <p className="rounded-lg border border-success/40 bg-success/10 p-3 text-sm text-success">
+                  {t.abonnement.activeSubscription(tierLabel ?? tier.label)}
+                </p>
+              )}
 
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-sm">
@@ -77,7 +106,7 @@ export default async function AbonnementPage() {
                 </p>
               )}
 
-              <ManageSubscriptionButton />
+              {isCancelling ? <ResumeSubscriptionButton /> : <ManageSubscriptionButton periodEndLabel={periodEndLabel ?? ""} />}
             </div>
           </Card>
         )}

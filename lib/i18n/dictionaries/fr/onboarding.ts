@@ -212,6 +212,18 @@ export const onboarding = {
       title: "Voici un exemple de quiz",
       score: (n: number) => `Score : ${n}/2`,
     },
+    // Right after the quiz, before the course the student adds themselves
+    // (see wizard.tsx's trialAccroche/trialCreation steps) — never calls
+    // the generation API, nothing claimed to have been created yet.
+    accroche: {
+      title: "Maintenant, teste avec ton propre cours",
+      body: "Tu viens de voir comment Reviix fonctionne sur un exemple. À toi : ajoute ton cours et crée ta première fiche.",
+    },
+    creation: {
+      label: "Ton cours",
+      title: "Ajoute ton cours",
+      createButton: "Créer une fiche",
+    },
     paiement: {
       // The personalized headline (see wizard.tsx's trialPaiement step) —
       // uses the student's own saved moyennes on their own grade scale
