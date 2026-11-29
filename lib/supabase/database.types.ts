@@ -192,6 +192,12 @@ export type SubscriptionRow = {
   // the membership.cancel_at_period_end_changed webhook (in case that
   // route's own write is ever missed — see app/api/whop/webhook/route.ts).
   cancel_at_period_end: boolean;
+  /** Set (to "now") whenever cancel_at_period_end above was written
+   * locally because the Whop API call itself failed (migration 0020) —
+   * flags this row for someone to cancel by hand in the Whop dashboard.
+   * Cleared back to null the next time a cancel/resume call against
+   * Whop actually succeeds for this user. Null the rest of the time. */
+  whop_cancel_sync_failed_at: string | null;
   ai_cost_usd_period: number;
   extra_credit_usd_period: number;
   created_at: string;

@@ -49,7 +49,14 @@ export async function POST() {
   const admin = createAdminClient();
   await admin
     .from("subscriptions")
-    .update({ cancel_at_period_end: cancelAtPeriodEnd, current_period_end: currentPeriodEnd })
+    .update({
+      cancel_at_period_end: cancelAtPeriodEnd,
+      current_period_end: currentPeriodEnd,
+      // Resuming reverses any earlier local-only cancellation fallback too
+      // (see cancel-subscription/route.ts) — nothing left to follow up on
+      // by hand in Whop once the student un-cancels.
+      whop_cancel_sync_failed_at: null,
+    })
     .eq("user_id", user.id);
 
   return NextResponse.json({ ok: true, cancelAtPeriodEnd, currentPeriodEnd });

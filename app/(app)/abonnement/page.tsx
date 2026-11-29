@@ -52,8 +52,8 @@ export default async function AbonnementPage() {
   const isCancelling = subscription.cancelAtPeriodEnd && periodEnd != null && isInFuture(periodEnd);
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-8">
-      <div>
+    <div className="mx-auto flex max-w-6xl flex-col gap-8">
+      <div className="mx-auto w-full max-w-2xl">
         <h1 className="mb-6 font-heading text-3xl font-semibold">{t.abonnement.pageTitle}</h1>
         <Card>
           <h2 className="mb-4 font-heading text-lg font-semibold">{t.abonnement.profileTitle}</h2>
@@ -66,11 +66,19 @@ export default async function AbonnementPage() {
         </Card>
       </div>
 
+      {/* Deliberately wider than the max-w-2xl profile section above (up to
+         this page's own max-w-6xl) — PricingCards switches to 3 columns
+         once ITS OWN rendered width crosses 1024px (a @container query,
+         see that component's doc comment), not this page's or the
+         viewport's. The app shell's sidebar + padding (see
+         app/(app)/layout.tsx) already eats ~336px at md+, so this section
+         needs real room to spare for 3 columns to ever actually appear
+         instead of correctly staying stacked. */}
       <div>
         <h2 className="mb-4 font-heading text-lg font-semibold">{t.abonnement.subscriptionTitle}</h2>
 
         {subscription.isActive && tier && (
-          <Card className="mb-4">
+          <Card className="mx-auto mb-4 max-w-2xl">
             <div className="flex flex-col gap-3">
               {isCancelling && periodEndLabel ? (
                 <p className="rounded-lg border border-accent/40 bg-accent/10 p-3 text-sm">
@@ -112,8 +120,8 @@ export default async function AbonnementPage() {
         )}
 
         {subscription.isActive && tier && (
-          <Card className="mb-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Card className="mx-auto mb-4 max-w-2xl">
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="font-heading text-base font-semibold">{t.abonnement.needMoreCredits}</p>
                 <p className="mt-1 text-sm text-text-muted">
@@ -123,7 +131,7 @@ export default async function AbonnementPage() {
                   )}
                 </p>
               </div>
-              <BuyCreditButton className="shrink-0" />
+              <BuyCreditButton className="w-full shrink-0 sm:w-auto" />
             </div>
           </Card>
         )}

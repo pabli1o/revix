@@ -1,0 +1,21 @@
+-- Flags a subscription whose "Résilier" request was recorded locally
+-- (cancel_at_period_end = true) WITHOUT Whop itself confirming the
+-- cancellation — the Whop API call in app/api/whop/cancel-subscription
+-- failed (wrong API key permission, a Whop-side rejection, a network
+-- error, ...). The student still sees "actif jusqu'au <date>" right
+-- away; this column exists purely so the membership can be found and
+-- cancelled by hand in the Whop dashboard afterward. Cleared (set back
+-- to null) the moment a cancel/resume call against Whop actually
+-- succeeds for that row.
+--
+-- To list every pending manual follow-up:
+--   select user_id, whop_membership_id, whop_cancel_sync_failed_at
+--   from public.subscriptions
+--   where whop_cancel_sync_failed_at is not null
+--   order by whop_cancel_sync_failed_at asc;
+--
+-- Safe to re-run: `add column if not exists` needs no backfill (every
+-- existing row only ever got cancel_at_period_end from a confirmed Whop
+-- response, so null — "never fell back" — is correct for all of them).
+alter table public.subscriptions
+  add column if not exists whop_cancel_sync_failed_at timestamptz;

@@ -79,6 +79,7 @@ describe("POST /api/whop/resume-subscription", () => {
     expect(mockAdminUpdate).toHaveBeenCalledWith({
       cancel_at_period_end: false,
       current_period_end: "2026-03-01T00:00:00.000Z",
+      whop_cancel_sync_failed_at: null,
     });
   });
 

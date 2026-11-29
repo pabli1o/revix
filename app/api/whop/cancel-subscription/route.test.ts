@@ -14,6 +14,7 @@ const mockSelectMaybeSingle = vi.fn();
 const mockAdminUpdate = vi.fn();
 const mockCancel = vi.fn();
 const mockLogStep = vi.fn();
+let adminUpdateShouldThrow = false;
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
@@ -34,6 +35,7 @@ vi.mock("@/lib/supabase/admin", () => ({
       update: (patch: Record<string, unknown>) => ({
         eq: async () => {
           mockAdminUpdate(patch);
+          if (adminUpdateShouldThrow) throw new Error("db unreachable");
           return { error: null };
         },
       }),
@@ -45,6 +47,18 @@ vi.mock("@/lib/whop/client", () => ({
   getWhop: () => ({
     memberships: { cancel: mockCancel },
   }),
+}));
+
+vi.mock("@whop/sdk", () => ({
+  WhopError: class WhopError extends Error {
+    statusCode?: number;
+    body?: unknown;
+    constructor({ message, statusCode, body }: { message?: string; statusCode?: number; body?: unknown }) {
+      super(message);
+      this.statusCode = statusCode;
+      this.body = body;
+    }
+  },
 }));
 
 vi.mock("@/lib/i18n/server", () => ({
@@ -62,10 +76,12 @@ vi.mock("@/lib/i18n/server", () => ({
 vi.mock("@/lib/observability/timing", () => ({ logStep: mockLogStep }));
 
 const { POST } = await import("./route");
+const { WhopError } = await import("@whop/sdk");
 
 describe("POST /api/whop/cancel-subscription", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    adminUpdateShouldThrow = false;
   });
 
   it("401s when there is no authenticated user", async () => {
@@ -88,7 +104,9 @@ describe("POST /api/whop/cancel-subscription", () => {
 
   it("cancels at period end and writes the result to the subscriptions row immediately", async () => {
     mockGetUser.mockResolvedValue({ data: { user: { id: "user-1" } } });
-    mockSelectMaybeSingle.mockResolvedValue({ data: { whop_membership_id: "mem_123" } });
+    mockSelectMaybeSingle.mockResolvedValue({
+      data: { whop_membership_id: "mem_123", current_period_end: "2026-02-01T00:00:00.000Z" },
+    });
     mockCancel.mockResolvedValue({
       cancel_at_period_end: true,
       current_period_end: "2026-03-01T00:00:00.000Z",
@@ -106,25 +124,70 @@ describe("POST /api/whop/cancel-subscription", () => {
     // The DB write happens from Whop's own response, not from waiting on
     // the membership.cancel_at_period_end_changed webhook — this is what
     // keeps the page's "actif jusqu'au" state correct the instant it
-    // reloads, per the brief.
+    // reloads, per the brief. whop_cancel_sync_failed_at is cleared in
+    // case an earlier attempt had fallen back locally.
     expect(mockAdminUpdate).toHaveBeenCalledWith({
       cancel_at_period_end: true,
       current_period_end: "2026-03-01T00:00:00.000Z",
+      whop_cancel_sync_failed_at: null,
     });
   });
 
-  it("never leaks the raw Whop error — returns the translated message instead", async () => {
+  it("never leaks the raw Whop error, logs it structured instead, and still tells the student it's cancelled", async () => {
     mockGetUser.mockResolvedValue({ data: { user: { id: "user-1" } } });
-    mockSelectMaybeSingle.mockResolvedValue({ data: { whop_membership_id: "mem_123" } });
-    mockCancel.mockRejectedValue(new Error("403 Forbidden: API key missing membership:update scope"));
+    mockSelectMaybeSingle.mockResolvedValue({
+      data: { whop_membership_id: "mem_123", current_period_end: "2026-02-01T00:00:00.000Z" },
+    });
+    mockCancel.mockRejectedValue(
+      new WhopError({
+        message: "Forbidden",
+        statusCode: 403,
+        body: { error: "missing permission membership:cancel" },
+      }),
+    );
+
+    const res = await POST();
+    const body = await res.json();
+
+    // Falls back to a local-only cancellation (per the brief) rather than
+    // surfacing an error — the student sees the same "actif jusqu'au"
+    // result as a real Whop-confirmed cancellation.
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ ok: true, cancelAtPeriodEnd: true, currentPeriodEnd: "2026-02-01T00:00:00.000Z" });
+
+    // Flags the row for manual follow-up in the Whop dashboard.
+    expect(mockAdminUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ cancel_at_period_end: true, whop_cancel_sync_failed_at: expect.any(String) }),
+    );
+
+    // The structured failure log carries the HTTP status and Whop's error
+    // body, with no key or secret anywhere in it — never shown to the
+    // student (the response body above never mentions it either).
+    const failureLogCall = mockLogStep.mock.calls.find(([tag]) => tag === "whop-cancel-failed");
+    expect(failureLogCall).toBeDefined();
+    const loggedPayload = JSON.parse(failureLogCall![1] as string);
+    expect(loggedPayload).toMatchObject({
+      userId: "user-1",
+      membershipId: "mem_123",
+      statusCode: 403,
+      whopErrorBody: { error: "missing permission membership:cancel" },
+    });
+    expect(failureLogCall![1]).not.toMatch(/WHOP_API_KEY|Bearer |sk_|whsec_/i);
+  });
+
+  it("falls through to a real error only if the local fallback write itself also fails", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "user-1" } } });
+    mockSelectMaybeSingle.mockResolvedValue({
+      data: { whop_membership_id: "mem_123", current_period_end: "2026-02-01T00:00:00.000Z" },
+    });
+    mockCancel.mockRejectedValue(new Error("network timeout"));
+    adminUpdateShouldThrow = true;
 
     const res = await POST();
     const body = await res.json();
 
     expect(res.status).toBe(502);
     expect(body.error).toBe("the cancellation could not go through, try again or contact us");
-    expect(body.error).not.toMatch(/403|Forbidden|scope/i);
-    expect(mockAdminUpdate).not.toHaveBeenCalled();
-    expect(mockLogStep).toHaveBeenCalled();
+    expect(body.error).not.toMatch(/timeout|network/i);
   });
 });
