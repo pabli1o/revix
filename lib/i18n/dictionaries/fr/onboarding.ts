@@ -191,6 +191,12 @@ export const onboarding = {
   trial: {
     ficheExempleLabel: "Fiche exemple",
     next: "Suivant",
+    // Shown under the estimate on BOTH the Examen and Planning trial
+    // screens (see components/onboarding/trial-estimate-line.tsx) —
+    // honest about the fact that the trial has only one demo fiche, so
+    // the number shown there isn't yet based on the student's real
+    // courses.
+    estimateDisclaimer: "Estimation générale pour une fiche d'exemple, on l'affinera avec tes vrais cours.",
     course: {
       title: "Voici comment Reviix fonctionne",
       subtitle: "Choisis un cours pour voir Reviix à l'œuvre.",

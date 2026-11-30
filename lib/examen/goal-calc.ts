@@ -97,25 +97,36 @@ export const PROGRESSIVE_PLAN_START_MINUTES_PER_DAY = 20;
 /** The daily-load figure the "progressive" case's own suggested milestone
  * goal is calibrated against — distinct from PROGRESSIVE_PLAN_START_MINUTES_PER_DAY
  * (which is messaging: what to start doing today) and from
- * MAX_REASONABLE_HOURS_PER_DAY (the hard ceiling below). Picked so the
+ * MAX_RECOMMENDED_MINUTES_PER_DAY (the hard ceiling below). Picked so the
  * suggested milestone is a clearly easier goal than the original one,
  * without being so close to the starting point that it barely moves the
  * needle. */
 export const PROGRESSIVE_PLAN_MILESTONE_MINUTES_PER_DAY = 30;
 
-/** Above this many hours/day, the plan reads as unsustainable rather than
- * a real study rhythm — triggers the "excessive load" case (which also
- * naturally covers a too-close exam date: compressing the same total
- * hours into fewer weeks drives hours/day up past this same threshold, so
- * there's no separate "exam is too soon" check). Lowered from an earlier
- * 3.5 (the midpoint of a "3 to 4h/day" range) to 1.25 (1h15), per the
- * product rule that the estimate shown at the result screen should never
- * read as more than about an hour and a quarter a day except in a
- * genuinely extreme case — past this point a different, lower goal is a
- * more honest answer than "just pace yourself" (that's what the
- * "progressive" case above is for, between PROGRESSIVE_PLAN_THRESHOLD_
- * MINUTES_PER_DAY and this ceiling). */
-export const MAX_REASONABLE_HOURS_PER_DAY = 1.25;
+/**
+ * Sitewide floor and ceiling on every displayed/computed "recommended
+ * minutes per day" figure — the ONLY place these two numbers live.
+ * Every function in this module that returns a minutesPerDay (and the
+ * hoursPerWeek derived from it) runs it through clampRecommendedMinutes
+ * before returning, so no caller anywhere on the site (onboarding result
+ * screen, the trial's Examen/Planning screens, the "Objectif de note"
+ * wizard) can ever display less than 15 or more than 90, regardless of
+ * what the underlying gap/content-base math produces. Replaces the old
+ * MAX_REASONABLE_HOURS_PER_DAY (1.25h = 75min, no floor existed before).
+ *
+ * The ceiling is also what decides the "excessive-load" case (see
+ * computeStudyPlan/computeGeneralStudyPlan): past this many minutes/day,
+ * the result reads as unsustainable rather than a real study rhythm —
+ * this also naturally covers a too-close exam date (compressing the same
+ * total hours into fewer weeks drives minutes/day up past this same
+ * threshold), so there's no separate "exam is too soon" check. The floor
+ * exists so a goal only marginally above (or at/below) the current
+ * average, or a far-off exam with little content, never reads as an
+ * implausible "a couple minutes a day" — 15 is the shortest span that
+ * still reads as a real daily habit.
+ */
+export const MIN_RECOMMENDED_MINUTES_PER_DAY = 15;
+export const MAX_RECOMMENDED_MINUTES_PER_DAY = 90;
 
 /** However close the exam, never divide the total hours by less than one
  * week of runway — avoids an absurd "47h this week" readout for an exam
@@ -165,7 +176,7 @@ export interface GoalCalcResult {
   /** goal20 - currentAverage20 (can be <= 0 for "already-there"). */
   gap: number;
   /** A more realistic goal to offer instead, only set for "excessive-load"
-   * (the highest goal that fits under MAX_REASONABLE_HOURS_PER_DAY),
+   * (the highest goal that fits under MAX_RECOMMENDED_MINUTES_PER_DAY),
    * "progressive" (an easier first milestone below the stated goal, see
    * startMinutesPerDay), or "very-ambitious" (an intermediate milestone
    * below the stated goal). */
@@ -185,6 +196,29 @@ export function roundToGradeStep(value: number): number {
 
 export function clampGrade(value: number): number {
   return Math.min(20, Math.max(0, value));
+}
+
+/** The one place minutesPerDay gets floored/capped — see
+ * MIN_RECOMMENDED_MINUTES_PER_DAY/MAX_RECOMMENDED_MINUTES_PER_DAY's doc
+ * comment. */
+export function clampRecommendedMinutes(minutesPerDay: number): number {
+  return Math.min(MAX_RECOMMENDED_MINUTES_PER_DAY, Math.max(MIN_RECOMMENDED_MINUTES_PER_DAY, minutesPerDay));
+}
+
+/** Applies clampRecommendedMinutes to a result's minutesPerDay and
+ * re-derives hoursPerWeek from that CLAMPED figure (never from the raw
+ * one) — so whenever a screen shows both numbers side by side (e.g. "X
+ * min/jour" and "Yh/semaine"), they always agree with each other, and
+ * neither can imply a daily rhythm outside the sitewide range. Called as
+ * the final step of computeStudyPlan/computeGeneralStudyPlan, after
+ * `kind` has already been decided from the raw (unclamped) minutesPerDay
+ * — clamping only changes what's displayed, never which case triggers. */
+function finalizeMinutesPerDay<T extends { minutesPerDay: number; hoursPerWeek: number }>(
+  result: T,
+  daysPerWeek: number,
+): T {
+  const minutesPerDay = clampRecommendedMinutes(result.minutesPerDay);
+  return { ...result, minutesPerDay, hoursPerWeek: (minutesPerDay * daysPerWeek) / 60 };
 }
 
 /** Hours of revision time the subject's content alone represents, before
@@ -251,11 +285,11 @@ export function computeStudyPlan(input: GoalCalcInput): GoalCalcResult {
 
   const base: GoalCalcResult = { kind: "normal", totalHours, hoursPerWeek, minutesPerDay, gap };
 
-  if (gap <= 0) {
-    return { ...base, kind: "already-there" };
-  }
+  let result: GoalCalcResult;
 
-  if (minutesPerDay / 60 > MAX_REASONABLE_HOURS_PER_DAY) {
+  if (gap <= 0) {
+    result = { ...base, kind: "already-there" };
+  } else if (minutesPerDay > MAX_RECOMMENDED_MINUTES_PER_DAY) {
     // Find the gap (and so the goal) that fits the reasonable-load
     // ceiling under this same exam date and rhythm, then re-derive hours
     // from it so the displayed numbers for the *suggested* goal are
@@ -263,15 +297,13 @@ export function computeStudyPlan(input: GoalCalcInput): GoalCalcResult {
     const suggestedGoal20 = suggestedGoalForTargetMinutesPerDay(
       currentAverage20,
       goal20,
-      MAX_REASONABLE_HOURS_PER_DAY * 60,
+      MAX_RECOMMENDED_MINUTES_PER_DAY,
       daysPerWeek,
       hoursPerWeekPerUnitGapFactor,
     );
 
-    return { kind: "excessive-load", totalHours, hoursPerWeek, minutesPerDay, gap, suggestedGoal20 };
-  }
-
-  if (minutesPerDay > PROGRESSIVE_PLAN_THRESHOLD_MINUTES_PER_DAY) {
+    result = { kind: "excessive-load", totalHours, hoursPerWeek, minutesPerDay, gap, suggestedGoal20 };
+  } else if (minutesPerDay > PROGRESSIVE_PLAN_THRESHOLD_MINUTES_PER_DAY) {
     const suggestedGoal20 = suggestedGoalForTargetMinutesPerDay(
       currentAverage20,
       goal20,
@@ -280,20 +312,20 @@ export function computeStudyPlan(input: GoalCalcInput): GoalCalcResult {
       hoursPerWeekPerUnitGapFactor,
     );
 
-    return {
+    result = {
       ...base,
       kind: "progressive",
       suggestedGoal20,
-      startMinutesPerDay: PROGRESSIVE_PLAN_START_MINUTES_PER_DAY,
+      startMinutesPerDay: clampRecommendedMinutes(PROGRESSIVE_PLAN_START_MINUTES_PER_DAY),
     };
-  }
-
-  if (goal20 >= AMBITIOUS_GOAL_THRESHOLD) {
+  } else if (goal20 >= AMBITIOUS_GOAL_THRESHOLD) {
     const suggestedGoal20 = roundToGradeStep(clampGrade(goal20 - AMBITIOUS_INTERMEDIATE_STEP));
-    return { ...base, kind: "very-ambitious", suggestedGoal20 };
+    result = { ...base, kind: "very-ambitious", suggestedGoal20 };
+  } else {
+    result = base;
   }
 
-  return base;
+  return finalizeMinutesPerDay(result, daysPerWeek);
 }
 
 /** The "Objectif de note" wizard asks for a coefficient, not the old
@@ -364,26 +396,27 @@ export function computeGeneralStudyPlan(input: GeneralGoalCalcInput): GeneralGoa
 
   if (gap <= 0) {
     const hoursPerWeek = baseHoursPerWeek * MIN_GAP_FACTOR;
-    return { kind: "already-there", gap, hoursPerWeek, minutesPerDay: (hoursPerWeek * 60) / daysPerWeek };
+    const minutesPerDay = (hoursPerWeek * 60) / daysPerWeek;
+    return finalizeMinutesPerDay({ kind: "already-there", gap, hoursPerWeek, minutesPerDay }, daysPerWeek);
   }
 
   const gapFactor = computeGapFactor(gap);
   const hoursPerWeek = baseHoursPerWeek * gapFactor;
   const minutesPerDay = (hoursPerWeek * 60) / daysPerWeek;
 
-  if (minutesPerDay / 60 > MAX_REASONABLE_HOURS_PER_DAY) {
+  let result: GeneralGoalCalcResult;
+
+  if (minutesPerDay > MAX_RECOMMENDED_MINUTES_PER_DAY) {
     const suggestedGoal20 = suggestedGoalForTargetMinutesPerDay(
       currentAverage20,
       goal20,
-      MAX_REASONABLE_HOURS_PER_DAY * 60,
+      MAX_RECOMMENDED_MINUTES_PER_DAY,
       daysPerWeek,
       baseHoursPerWeek,
     );
 
-    return { kind: "excessive-load", gap, hoursPerWeek, minutesPerDay, suggestedGoal20 };
-  }
-
-  if (minutesPerDay > PROGRESSIVE_PLAN_THRESHOLD_MINUTES_PER_DAY) {
+    result = { kind: "excessive-load", gap, hoursPerWeek, minutesPerDay, suggestedGoal20 };
+  } else if (minutesPerDay > PROGRESSIVE_PLAN_THRESHOLD_MINUTES_PER_DAY) {
     const suggestedGoal20 = suggestedGoalForTargetMinutesPerDay(
       currentAverage20,
       goal20,
@@ -392,22 +425,22 @@ export function computeGeneralStudyPlan(input: GeneralGoalCalcInput): GeneralGoa
       baseHoursPerWeek,
     );
 
-    return {
+    result = {
       kind: "progressive",
       gap,
       hoursPerWeek,
       minutesPerDay,
       suggestedGoal20,
-      startMinutesPerDay: PROGRESSIVE_PLAN_START_MINUTES_PER_DAY,
+      startMinutesPerDay: clampRecommendedMinutes(PROGRESSIVE_PLAN_START_MINUTES_PER_DAY),
     };
-  }
-
-  if (goal20 >= AMBITIOUS_GOAL_THRESHOLD) {
+  } else if (goal20 >= AMBITIOUS_GOAL_THRESHOLD) {
     const suggestedGoal20 = roundToGradeStep(clampGrade(goal20 - AMBITIOUS_INTERMEDIATE_STEP));
-    return { kind: "very-ambitious", gap, hoursPerWeek, minutesPerDay, suggestedGoal20 };
+    result = { kind: "very-ambitious", gap, hoursPerWeek, minutesPerDay, suggestedGoal20 };
+  } else {
+    result = { kind: "normal", gap, hoursPerWeek, minutesPerDay };
   }
 
-  return { kind: "normal", gap, hoursPerWeek, minutesPerDay };
+  return finalizeMinutesPerDay(result, daysPerWeek);
 }
 
 /** Calendar days between two ISO (yyyy-mm-dd) dates, "today" first —

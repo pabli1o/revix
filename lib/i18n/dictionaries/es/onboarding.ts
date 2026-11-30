@@ -143,6 +143,7 @@ export const onboarding: OnboardingDict = {
   trial: {
     ficheExempleLabel: "Ficha de ejemplo",
     next: "Siguiente",
+    estimateDisclaimer: "Estimación general para una ficha de ejemplo, la ajustaremos con tus cursos reales.",
     course: {
       title: "Así funciona Reviix",
       subtitle: "Elige un curso para ver Reviix en acción.",

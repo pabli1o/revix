@@ -20,13 +20,21 @@ export interface TrialExamenEstimate {
 }
 
 /**
- * The trial Examen screen's "Reviix proposerait environ X minutes par
- * jour" estimate, computed the same way as the real "Objectif de note"
- * wizard (computeStudyPlan) but against the trial's single demo fiche.
- * Callers branch on `kind`: "excessive-load" means computeStudyPlan itself
- * already flagged minutesPerDay as unreasonable (past
- * MAX_REASONABLE_HOURS_PER_DAY), so an honest sentence should be shown
- * instead of the raw number.
+ * The trial's "Reviix proposerait environ X minutes par jour" estimate,
+ * computed the same way as the real "Objectif de note" wizard
+ * (computeStudyPlan) but against the trial's single demo fiche. Shared by
+ * BOTH the Examen screen and the Planning screen (see
+ * components/onboarding/trial-planning-screen.tsx) — calling this same
+ * function with the same inputs on both is what guarantees they always
+ * show the identical minutesPerDay, never two different numbers for the
+ * same trial run.
+ *
+ * computeStudyPlan itself already clamps minutesPerDay into
+ * [MIN_RECOMMENDED_MINUTES_PER_DAY, MAX_RECOMMENDED_MINUTES_PER_DAY] (see
+ * goal-calc.ts), so callers never need to re-clamp here — they only
+ * branch on `kind`: "excessive-load" means the raw calculation was above
+ * the ceiling before clamping, so an honest sentence should be shown
+ * instead of the (already-capped) number.
  */
 export function computeTrialExamenEstimate(
   currentAverage20: number,

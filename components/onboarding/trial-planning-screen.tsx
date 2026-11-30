@@ -3,6 +3,8 @@ import type { DemoCourse } from "@/lib/onboarding/demo-course";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { formatDate } from "@/lib/i18n/format";
 import { FloatingNextButton, FLOATING_CONTENT_BOTTOM_PADDING } from "./floating-next-button";
+import { TrialEstimateLine } from "./trial-estimate-line";
+import { computeTrialExamenEstimate } from "@/lib/onboarding/trial-estimate";
 
 const TRIAL_CHAPTER_ID = "trial";
 const TRIAL_EXAM_ID = "trial";
@@ -26,6 +28,9 @@ const TRIAL_REVISION_MINUTES_JOUR = 30;
 export function TrialPlanningScreen({
   course,
   examenDate,
+  moyenneActuelle,
+  moyenneObjectif,
+  revisionJoursSemaine,
   labelText,
   titleText,
   nextLabel,
@@ -33,6 +38,14 @@ export function TrialPlanningScreen({
 }: {
   course: DemoCourse;
   examenDate: string;
+  /** Same values wizard.tsx's trialExamen step feeds into
+   * computeTrialExamenEstimate — passed through rather than re-read from
+   * anywhere else, so this screen's estimate is guaranteed to use the
+   * exact same inputs as the Examen screen's (see TrialEstimateLine's doc
+   * comment on why that's what actually keeps the two numbers in sync). */
+  moyenneActuelle: number;
+  moyenneObjectif: number;
+  revisionJoursSemaine: number;
   labelText: string;
   titleText: string;
   nextLabel: string;
@@ -68,12 +81,15 @@ export function TrialPlanningScreen({
   return (
     <div className={FLOATING_CONTENT_BOTTOM_PADDING}>
       <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">{labelText}</p>
-      <h1 className="mt-1 mb-6 font-heading text-2xl font-semibold">{titleText}</h1>
+      <h1 className="mt-1 font-heading text-2xl font-semibold">{titleText}</h1>
+      <TrialEstimateLine
+        estimate={computeTrialExamenEstimate(moyenneActuelle, moyenneObjectif, examenDate, revisionJoursSemaine)}
+      />
 
       {days.length === 0 ? (
-        <p className="text-sm text-text-muted">{t.planning.emptyState}</p>
+        <p className="mt-6 text-sm text-text-muted">{t.planning.emptyState}</p>
       ) : (
-        <div className="flex flex-col gap-6">
+        <div className="mt-6 flex flex-col gap-6">
           {days.map(([date, dayTasks]) => (
             <div key={date}>
               <h3 className="mb-2 font-mono text-sm uppercase tracking-wide text-text-muted">

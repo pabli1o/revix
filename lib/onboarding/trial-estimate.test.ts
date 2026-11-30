@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_REASONABLE_HOURS_PER_DAY } from "@/lib/examen/goal-calc";
+import { MAX_RECOMMENDED_MINUTES_PER_DAY, MIN_RECOMMENDED_MINUTES_PER_DAY } from "@/lib/examen/goal-calc";
 import { computeTrialExamenEstimate, TRIAL_FICHE_COUNT } from "./trial-estimate";
 
 /**
@@ -12,9 +12,15 @@ import { computeTrialExamenEstimate, TRIAL_FICHE_COUNT } from "./trial-estimate"
  * however far away the chosen exam date was. TRIAL_FICHE_COUNT fixes this
  * at the module level, so these tests exercise computeTrialExamenEstimate
  * exactly as the wizard now calls it.
+ *
+ * Also covers the sitewide MIN_RECOMMENDED_MINUTES_PER_DAY/
+ * MAX_RECOMMENDED_MINUTES_PER_DAY floor/ceiling (goal-calc.ts) as it
+ * applies to the trial specifically, and the guarantee that the Examen
+ * and Planning trial screens always show the identical number (both call
+ * this same function with the same inputs — see
+ * components/onboarding/trial-estimate-line.tsx's doc comment).
  */
 
-const REASONABLE_MINUTES_PER_DAY_CEILING = MAX_REASONABLE_HOURS_PER_DAY * 60;
 const DEFAULT_STARTING_AVERAGE = 10;
 const DEFAULT_GOAL = 12; // DEFAULT_STARTING_AVERAGE + DEFAULT_GOAL_OFFSET
 const TRIAL_DAYS_PER_WEEK = 5; // ASSUMED_DAYS_PER_WEEK in wizard.tsx
@@ -48,14 +54,15 @@ describe("computeTrialExamenEstimate", () => {
     );
 
     expect(result.kind).toBe("normal");
-    expect(result.minutesPerDay).toBeLessThan(REASONABLE_MINUTES_PER_DAY_CEILING);
     // Before the fix this could read ~238 min/day even for a far-away exam
-    // date — well under 30 min/day confirms the content base is correctly
-    // sized to a single demo fiche, not its sous-points.
-    expect(result.minutesPerDay).toBeLessThan(30);
+    // date. The single demo fiche's content base is so small that the raw
+    // calculation actually falls under the sitewide floor here, landing
+    // exactly on MIN_RECOMMENDED_MINUTES_PER_DAY rather than some
+    // implausible "2 minutes a day".
+    expect(result.minutesPerDay).toBe(MIN_RECOMMENDED_MINUTES_PER_DAY);
   });
 
-  it("never exceeds MAX_REASONABLE_HOURS_PER_DAY even for a near exam date (tomorrow)", () => {
+  it("never exceeds MAX_RECOMMENDED_MINUTES_PER_DAY even for a near exam date (tomorrow)", () => {
     const result = computeTrialExamenEstimate(
       DEFAULT_STARTING_AVERAGE,
       DEFAULT_GOAL,
@@ -64,7 +71,8 @@ describe("computeTrialExamenEstimate", () => {
       today,
     );
 
-    expect(result.minutesPerDay).toBeLessThan(REASONABLE_MINUTES_PER_DAY_CEILING);
+    expect(result.minutesPerDay).toBeLessThanOrEqual(MAX_RECOMMENDED_MINUTES_PER_DAY);
+    expect(result.minutesPerDay).toBeGreaterThanOrEqual(MIN_RECOMMENDED_MINUTES_PER_DAY);
   });
 
   it("never reaches excessive-load for the most extreme possible grade gap (0 -> 20), far or near", () => {
@@ -72,21 +80,21 @@ describe("computeTrialExamenEstimate", () => {
     const near = computeTrialExamenEstimate(0, 20, isoDaysFromToday(1), TRIAL_DAYS_PER_WEEK, today);
 
     // A single demo fiche's content base (TRIAL_FICHE_COUNT = 1) is small
-    // enough that even the maximum possible gap can't push the estimate
-    // past MAX_REASONABLE_HOURS_PER_DAY — unlike the old sous-points-based
-    // count, which made that easy to hit regardless of the exam date.
+    // enough that even the maximum possible gap can't push the raw
+    // calculation past MAX_RECOMMENDED_MINUTES_PER_DAY — unlike the old
+    // sous-points-based count, which made that easy to hit regardless of
+    // the exam date.
     expect(far.kind).not.toBe("excessive-load");
     expect(near.kind).not.toBe("excessive-load");
-    expect(far.minutesPerDay).toBeLessThan(REASONABLE_MINUTES_PER_DAY_CEILING);
-    expect(near.minutesPerDay).toBeLessThan(REASONABLE_MINUTES_PER_DAY_CEILING);
+    expect(far.minutesPerDay).toBeLessThanOrEqual(MAX_RECOMMENDED_MINUTES_PER_DAY);
+    expect(near.minutesPerDay).toBeLessThanOrEqual(MAX_RECOMMENDED_MINUTES_PER_DAY);
   });
 
-  it("already-there (goal already met) gives a small maintenance figure, not zero", () => {
+  it("already-there (goal already met) is floored to the minimum daily minutes, not an implausible couple of minutes", () => {
     const result = computeTrialExamenEstimate(15, 12, isoDaysFromToday(21), TRIAL_DAYS_PER_WEEK, today);
 
     expect(result.kind).toBe("already-there");
-    expect(result.minutesPerDay).toBeGreaterThan(0);
-    expect(result.minutesPerDay).toBeLessThan(REASONABLE_MINUTES_PER_DAY_CEILING);
+    expect(result.minutesPerDay).toBe(MIN_RECOMMENDED_MINUTES_PER_DAY);
   });
 
   it("a farther exam date never asks for more per day than a nearer one, for the same goal", () => {
@@ -94,5 +102,38 @@ describe("computeTrialExamenEstimate", () => {
     const far = computeTrialExamenEstimate(8, 16, isoDaysFromToday(90), TRIAL_DAYS_PER_WEEK, today);
 
     expect(far.minutesPerDay).toBeLessThanOrEqual(near.minutesPerDay);
+  });
+
+  it("never returns minutesPerDay outside [MIN_RECOMMENDED_MINUTES_PER_DAY, MAX_RECOMMENDED_MINUTES_PER_DAY], across a sweep of grades and dates", () => {
+    const grades = [0, 5, 10, 15, 20];
+    const dayCounts = [1, 7, 14, 21, 42, 90, 365];
+
+    for (const currentAverage20 of grades) {
+      for (const goal20 of grades) {
+        for (const days of dayCounts) {
+          const result = computeTrialExamenEstimate(
+            currentAverage20,
+            goal20,
+            isoDaysFromToday(days),
+            TRIAL_DAYS_PER_WEEK,
+            today,
+          );
+          expect(result.minutesPerDay).toBeGreaterThanOrEqual(MIN_RECOMMENDED_MINUTES_PER_DAY);
+          expect(result.minutesPerDay).toBeLessThanOrEqual(MAX_RECOMMENDED_MINUTES_PER_DAY);
+        }
+      }
+    }
+  });
+
+  it("gives the Examen and Planning trial screens the identical estimate for the identical inputs", () => {
+    // Both screens call this exact function with the exact same
+    // arguments (see components/onboarding/wizard.tsx's trialExamen step
+    // and trial-planning-screen.tsx) — calling it twice with the same
+    // inputs here is what that guarantee reduces to: same in, same out.
+    const inputs = [DEFAULT_STARTING_AVERAGE, DEFAULT_GOAL, isoDaysFromToday(21), TRIAL_DAYS_PER_WEEK, today] as const;
+    const examenScreenEstimate = computeTrialExamenEstimate(...inputs);
+    const planningScreenEstimate = computeTrialExamenEstimate(...inputs);
+
+    expect(planningScreenEstimate).toEqual(examenScreenEstimate);
   });
 });

@@ -34,6 +34,7 @@ import {
 import { PricingCards } from "@/components/abonnement/pricing-cards";
 import { DEMO_COURSES } from "@/lib/onboarding/demo-course";
 import { computeTrialExamenEstimate } from "@/lib/onboarding/trial-estimate";
+import { TrialEstimateLine } from "./trial-estimate-line";
 import {
   BLOCAGE_OPTIONS,
   FREQUENCE_REVISION_OPTIONS,
@@ -1221,27 +1222,16 @@ export function OnboardingWizard({
             <div className="mt-6">
               <CalendarPicker value={trialExamenDate} onChange={setTrialExamenDate} />
             </div>
-            {trialExamenDate &&
-              (() => {
-                const trialCalc = computeTrialExamenEstimate(
+            {trialExamenDate && (
+              <TrialEstimateLine
+                estimate={computeTrialExamenEstimate(
                   moyenneActuelle,
                   moyenneObjectif,
                   trialExamenDate,
                   ASSUMED_DAYS_PER_WEEK,
-                );
-                // computeStudyPlan already flags an unreasonable result as
-                // "excessive-load" (past MAX_REASONABLE_HOURS_PER_DAY) — an
-                // honest sentence instead of the raw number in that case.
-                return (
-                  <p className="mt-4 text-sm text-text-muted">
-                    {trialCalc.kind === "excessive-load"
-                      ? t.onboarding.trial.examen.estimateCapped
-                      : t.onboarding.trial.examen.estimate(
-                          t.examen.wizard.result.minutes(Math.round(trialCalc.minutesPerDay)),
-                        )}
-                  </p>
-                );
-              })()}
+                )}
+              />
+            )}
             <FloatingNextButton
               onClick={handleTrialExamenNext}
               disabled={!trialExamenDate}
@@ -1254,6 +1244,9 @@ export function OnboardingWizard({
           <TrialPlanningScreen
             course={selectedTrialCourse}
             examenDate={trialExamenDate}
+            moyenneActuelle={moyenneActuelle}
+            moyenneObjectif={moyenneObjectif}
+            revisionJoursSemaine={ASSUMED_DAYS_PER_WEEK}
             labelText={t.onboarding.trial.ficheExempleLabel}
             titleText={t.onboarding.trial.planning.title}
             nextLabel={t.onboarding.trial.next}
