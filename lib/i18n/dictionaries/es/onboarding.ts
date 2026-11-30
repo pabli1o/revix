@@ -158,6 +158,8 @@ export const onboarding: OnboardingDict = {
     examen: {
       title: "Rellena la fecha de un examen para generar un planning",
       estimate: (minutes: string) => `Con ese ritmo, Reviix propondría unos ${minutes} al día.`,
+      estimateCapped:
+        "Con una diferencia tan grande, Reviix recomendaría empezar con un objetivo más progresivo, para mantener un ritmo diario razonable.",
     },
     planning: {
       title: "Aquí tienes un ejemplo de planning",

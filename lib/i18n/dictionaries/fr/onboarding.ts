@@ -209,6 +209,12 @@ export const onboarding = {
     examen: {
       title: "Remplis la date d'un examen pour générer un planning",
       estimate: (minutes: string) => `Avec ce rythme, Reviix proposerait environ ${minutes} par jour.`,
+      // Shown instead of `estimate` above when the goal/moyenne combo is
+      // extreme enough that the raw minutes/day figure would stop reading
+      // as a believable everyday habit (see goal-calc.ts's "excessive-load"
+      // kind) — an honest sentence instead of an outsized number.
+      estimateCapped:
+        "Avec un tel écart, Reviix te recommanderait de commencer par un objectif plus progressif, pour garder un rythme quotidien raisonnable.",
     },
     planning: {
       title: "Voici un exemple de planning",
